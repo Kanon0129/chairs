@@ -1,5 +1,5 @@
-/* Therapy clinic (mind place): a small walk-in game.
-   Check in, get sent to a room, sit in the uncomfortable chair, and see what it does to you.
+/* Therapy chair simulator: a small walk-around game.
+   Wander the clinic, open a door, press S to sit in that room's chair, and talk to the therapist.
    Put <div class="ks-clinic"></div> on a page (in a code block on its own). */
 
 import * as THREE from 'https://esm.sh/three@0.170.0';
@@ -19,17 +19,93 @@ const ROOMS = [
   { id: 'wooden',  name: 'The wavy wooden art chair',  level: 7, model: '../wooden-full.glb', h: 0.95, eye: 1.15, wall: YELLOW },
   { id: 'cuck',    name: 'The cuck chair',             level: 8, model: '../cuck-full.glb',  h: 1.05, eye: 1.15, wall: 0x161616, scene: 'bed' },
 ];
-// the receptionist's question. You get sent to the deepest answer you pick.
-const ANSWERS = [
-  { t: 'Something small', room: 'folding' },
-  { t: 'Someone else', room: 'beach' },
-  { t: 'Something a bit awkward', room: 'cafe' },
-  { t: 'Something I’ve been avoiding', room: 'wooden' },
-  { t: 'Stuff I can’t control', room: 'cuck' },
-  { t: 'Everything, honestly', room: 'spiky' },
-];
-const LISTENING = ['Mm-hm.', 'Go on.', 'And how did that make you feel?', 'Right.', '*writes something down*', 'Take your time.', 'Okay.', 'Say more about that.'];
+// what the therapist says when you walk in (before you sit)
+const GREET = {
+  folding: 'Hi. Take a seat.',
+  beach: 'Hi. Grab the chair, it’s a nice one.',
+  cafe: 'Hi. Have a seat.',
+  spiky: 'Hi. Please, sit.',
+  wooden: 'Hi. Sit. If you can.',
+  cuck: '…',
+};
+// their first line once you're sitting
+const OPEN = {
+  folding: 'So. What brings you in?',
+  beach: 'Comfy? Good. So, what brings you in?',
+  cafe: 'Oh, I’ll take the stool. You’re fine up there. So, what brings you in?',
+  spiky: 'Make yourself comfortable. What brings you in?',
+  wooden: 'Take your time. The floor’s fine too. What brings you in?',
+  cuck: '…',
+};
+// when you mention the chair, or it hurts
+const CHAIR_TALK = {
+  folding: ['That’s just the folding chair. Everyone says that.', 'We had a budget.', 'Shift around if you need to.', 'It’s meant to be temporary. Like a lot of things.'],
+  beach: ['You picked that one.', 'Can you see me from down there?', 'Try to relax into it. Not that far.', 'It’s supposed to feel like a holiday.'],
+  cafe: ['This stool is actually really comfortable.', 'The table’s fine. People sit on tables.', 'I can see you’re uncomfortable. I’m not, but I can see it.'],
+  spiky: ['Try not to move.', 'That’s a lot of blood. Anyway.', 'It’s supposed to be a bit confronting.', 'Do you want a towel? We don’t have towels.'],
+  wooden: ['It’s a design piece. It’s not really for sitting.', 'The floor’s more honest anyway.', 'Somebody won an award for that chair.'],
+  cuck: [],
+};
+// every few replies, the room gets a word in
+const FLAVOUR = {
+  folding: ['You keep shifting around.', 'Do you want a cushion? …We don’t have cushions.'],
+  beach: ['Are you still stuck?', 'You’ve sunk a bit lower.'],
+  cafe: ['*crosses legs on the stool*', 'You’re very high up.'],
+  spiky: ['You’re looking a bit pale.', 'You’re bleeding on the carpet.'],
+  wooden: ['Do you want to try the chair again?', 'Comfortable down there?'],
+  cuck: [],
+};
+// the cuck-room therapist never answers
 const AWKWARD = ['…', '*stares*', '…', '*doesn’t blink*', '…', '*the clock ticks*', '…', '*keeps staring*'];
+// how they answer what you type: first rule that matches wins. {1} = your words turned around, {w} = the word that matched
+const RULES = [
+  [/^(?:hi|hello|hey|yo|hiya)\b[\s!.,]*(?:there)?[\s!.]*$/, ['Hi. What’s on your mind?', 'Hello. So, what brings you in?']],
+  [/\bi feel (.+)/, ['When did you start feeling {1}?', 'Where do you feel that in your body?', 'Feeling {1}. That’s allowed in here.']],
+  [/\bi(?:'m| am|m) (?:so |really |just |kind of |kinda |a bit )?(.+)/, ['How long have you been {1}?', 'Why do you think you’re {1}?', '{1}. Okay. Say more about that.']],
+  [/\bi (?:want|need|wish) (.+)/, ['What would it mean if you got {1}?', 'What’s stopping you?', 'Why now?']],
+  [/\bi can(?:'t|not|t) (.+)/, ['What happens if you try to {1}?', 'Who told you that you can’t {1}?']],
+  [/\b(?:i think|i guess|maybe) (.+)/, ['You think {1}. Do you believe it?', 'And if you’re right?']],
+  [/\b(mum|mom|mother|dad|father|parents?|family|sister|brother|grandma|grandad)\b/, ['Tell me more about your {w}.', 'How do you and your {w} get on?', 'Does your {w} know you feel this way?']],
+  [/\b(boyfriend|girlfriend|partner|ex|husband|wife|crush|dating|relationship|situationship|breakup|broke up)\b/, ['How long has that been going on?', 'What do you want from them?', 'And what do you want for you?']],
+  [/\b(friends?|people|everyone|nobody|no one)\b/, ['Who do you actually talk to?', 'Does anyone know how you’re doing?']],
+  [/\b(work|job|boss|uni|university|school|college|exams?|deadlines?|career|internship|portfolio|client)\b/, ['How much of your week does the {w} take up?', 'Is it the {w}, or how you feel about it?', 'What would “enough” look like?']],
+  [/\b(tired|sleep|exhausted|insomnia|burnt out|burned out|burnout)\b/, ['How are you sleeping?', 'When did you last properly rest?']],
+  [/\b(anxious|anxiety|stress(?:ed)?|panic|nervous|worried|worry|overthink\w*|scared|afraid)\b/, ['What’s the worst that could happen?', 'Where does the worry sit in your body?', 'Breathe in for four. Out for four. Okay. Go on.']],
+  [/\b(sad|depressed|down|crying|cry|lonely|alone|empty|numb)\b/, ['That sounds heavy.', 'How long have you felt like that?', 'Thank you for saying it out loud. Well. Typing it.']],
+  [/\b(angry|mad|annoyed|pissed|hate|furious|irritated)\b/, ['What’s underneath the anger?', 'Who are you really angry at?']],
+  [/\b(money|rent|broke|bills|pay|paid|debt)\b/, ['Money stuff is real stuff. How bad is it?', 'Does it keep you up at night?']],
+  [/\b(chair|seat|sit|sitting|uncomfortable|comfy|comfortable|hurts?|pain|butt|back|ow+|ouch|stuck|bleeding|blood)\b/, 'CHAIR'],
+  [/\b(thanks|thank you|ty|cheers)\b/, ['That’s what I’m here for.', 'Thank the chair.']],
+  [/\bsorry\b/, ['You don’t need to apologise in here.']],
+  [/\b(lol|lmao|haha\w*|funny)\b/, ['You laugh a lot when things are hard.', 'Is it funny?']],
+  [/^(?:yes|yeah|yep|ya|yea|sure)\b/, ['Okay. And?', 'Go on.']],
+  [/^(?:no|nope|nah)\b/, ['Why not?', 'Okay. Why not?']],
+  [/\b(fine|ok|okay|good|nothing|idk|dunno)\b/, ['“{w}.” Okay. We’ll come back to that.', 'Mm. That’s what people say when it isn’t.', 'Take your time.']],
+  [/\?\s*$/, ['What do you think?', 'Why do you ask?', 'I’m more interested in what you think.']],
+];
+const FALLBACK = ['Mm-hm. Go on.', 'And how did that make you feel?', 'Say more about that.', '*writes something down* …Continue.', 'Interesting. Why do you think that is?', 'Right.', 'How long has that been going on?', 'And what do you want to do about it?'];
+// if someone types something that sounds like real crisis, drop the bit (every therapist, even the silent one)
+const CRISIS = /\b(kill(?:ing)? myself|suicid\w*|want to die|wanna die|end it all|end my life|self[- ]?harm\w*|hurt(?:ing)? myself|don'?t want to (?:be here|live|exist))\b/;
+const CRISIS_LINE = 'Stepping out of the bit for a second. If you really feel like this, please talk to a real person today. UK: Samaritans, 116 123. US: call or text 988. Anywhere else: your local emergency number. You matter more than this chair.';
+const REFLECT = { i: 'you', me: 'you', my: 'your', mine: 'yours', am: 'are', myself: 'yourself', "i'm": "you're", im: "you're", "i've": "you've", ive: "you've", "i'll": "you'll", "i'd": "you'd", you: 'me', your: 'my', yours: 'mine', "you're": "I'm", yourself: 'myself' };
+const reflect = (s) => s.replace(/[.!?,;:]+.*$/, '').trim().split(/\s+/).slice(0, 8).map((w) => REFLECT[w] ?? w).join(' ').trim();
+function replyTo(text, id, used) {
+  const low = text.toLowerCase().replace(/[’‘]/g, "'").trim();
+  for (const [re, list0] of RULES) {
+    const m = low.match(re); if (!m) continue;
+    const list = list0 === 'CHAIR' ? CHAIR_TALK[id] : list0;
+    const fresh = list.filter((x) => !used.has(x)); if (!fresh.length) continue;
+    const pick = fresh[Math.floor(Math.random() * fresh.length)];
+    let out = pick;
+    if (out.includes('{1}')) { const c = reflect(m[1] || ''); if (!c) continue; out = out.replace('{1}', c); }
+    out = out.replace('{w}', m[1] || m[0]);
+    used.add(pick);
+    return out.charAt(0).toUpperCase() + out.slice(1);
+  }
+  let fresh = FALLBACK.filter((x) => !used.has(x));
+  if (!fresh.length) { FALLBACK.forEach((x) => used.delete(x)); fresh = FALLBACK; }
+  const pick = fresh[Math.floor(Math.random() * fresh.length)]; used.add(pick); return pick;
+}
 
 /* ------------------------------------------------------------------ */
 const BASE = new URL('./', import.meta.url).href;
@@ -47,7 +123,7 @@ const ROOM_Z = [-1, -9, -17];
 const roomInfo = ROOMS.map((r, i) => {
   const side = i % 2 === 0 ? -1 : 1, zc = ROOM_Z[Math.floor(i / 2)];
   const cx = side * (CORR + OUT) / 2, doorZ = zc + 2;
-  return { ...r, i, side, zc, cx, doorZ, view: V(side * (CORR + 1.0), EYE, doorZ + 0.3), focus: V(cx + side * 0.4, 0.8, zc - 1.0) };
+  return { ...r, i, side, zc, cx, doorZ, view: V(side * (CORR + 1.5), EYE, doorZ - 0.2), focus: V(cx + side * 0.4, 0.8, zc - 1.0) };
 });
 const WALKABLE = [[-OUT + 0.35, OUT - 0.35, RECEP_BACK - 0.2, FRONT - 0.6], [-CORR + 0.3, CORR - 0.3, END + 0.35, RECEP_BACK + 0.2]];
 roomInfo.forEach((r) => {
@@ -187,12 +263,30 @@ function animatePerson(p, t, dt) {
   u.head.rotation.y = Math.sin(t * 0.4 + u.phase) * 0.05;
 }
 
+/* ---------- door plaque: room number, chair name (wrapped), discomfort level ---------- */
+function doorPlaque(i, r) {
+  const W = 0.9, H = 0.7;
+  const tex = canvasTex(460, 358, (g, cw, ch) => {
+    g.fillStyle = '#ece93a'; g.fillRect(0, 0, cw, ch); g.fillStyle = '#111'; g.textBaseline = 'top';
+    g.font = `400 30px "Helvetica Neue", Arial, sans-serif`; g.fillText(`ROOM ${pad(i + 1)}`, 28, 26);
+    g.fillRect(28, 66, cw - 56, 3);
+    g.font = `700 46px "Helvetica Neue", Arial, sans-serif`;
+    const words = r.name.toUpperCase().split(' '), lines = []; let line = '';
+    words.forEach((w) => { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > cw - 56 && line) { lines.push(line); line = w; } else line = t; });
+    lines.push(line);
+    lines.forEach((l, k) => g.fillText(l, 28, 88 + k * 50));
+    g.font = `400 22px "Helvetica Neue", Arial, sans-serif`; g.fillText('DISCOMFORT', 28, ch - 52);
+    for (let k = 0; k < 10; k++) { g.fillStyle = k < r.level ? '#111' : 'rgba(0,0,0,.18)'; g.fillRect(190 + k * 24, ch - 54, 18, 24); }
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+}
+
 /* ---------- build ---------- */
 function buildClinic(scene) {
   const root = new THREE.Group(); scene.add(root);
   const ceilings = [];
   const floor = (x1, x2, z1, z2, mat) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1, z2 - z1), mat); m.rotation.x = -Math.PI / 2; m.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2); root.add(m);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1, z2 - z1), mat); m.rotation.x = -Math.PI / 2; m.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2); m.userData.floor = true; root.add(m);
     const c = new THREE.Mesh(new THREE.PlaneGeometry(x2 - x1, z2 - z1), MAT.ceiling); c.rotation.x = -Math.PI / 2; c.position.set((x1 + x2) / 2, WALL_H, (z1 + z2) / 2); root.add(c); ceilings.push(c);
   };
   floor(-OUT, OUT, RECEP_BACK, FRONT, MAT.floor);
@@ -214,11 +308,8 @@ function buildClinic(scene) {
   [-1, 1].forEach((side) => wall(side * CORR, END, side * CORR, RECEP_BACK, roomInfo.filter((r) => r.side === side).map((r) => [r.doorZ - DOOR_W / 2, r.doorZ + DOOR_W / 2])));
   wall(-CORR, END, CORR, END, [], MAT.yellow);
   [-5, -13, END].forEach((z) => { wall(-OUT, z, -CORR, z); wall(CORR, z, OUT, z); });
-  // reception
-  const s = sign([['Therapy clinic', 0.36], ['Mind place · sit with discomfort', 0.12, '400']], 4.6, 1.3); s.position.set(-2.8, 1.8, RECEP_BACK + 0.09); root.add(s);
-  const desk = new THREE.Group(); desk.add(box(3.2, 1.05, 0.7, MAT.black, 0, 0.525, 0), box(3.3, 0.04, 0.8, MAT.yellow, 0, 1.07, 0)); desk.position.set(1.8, 0, 5.4); root.add(desk);
-  const receptionist = person({ skin: '#e2b48f', hair: 0x2a1c14, top: 0x2b2b2b, legs: 0x1d2633, long: true, headset: true });
-  receptionist.position.set(1.8, 0, 4.7); root.add(receptionist);
+  // lobby
+  const s = sign([['Therapy chair simulator', 0.27], ['6 rooms · 6 chairs · pick a door', 0.12, '400']], 4.0, 1.2); s.position.set(-5.0, 1.8, RECEP_BACK + 0.09); root.add(s);
   const bench = new THREE.Group(); bench.add(box(2.4, 0.08, 0.5, MAT.black, 0, 0.45, 0)); [-1.1, 1.1].forEach((x) => bench.add(box(0.06, 0.45, 0.45, MAT.metal, x, 0.225, 0)));
   bench.position.set(-5.2, 0, 7.6); root.add(bench);
   [[-7.3, 8.6], [7.3, 3.7]].forEach(([x, z]) => { const p = plant(); p.position.set(x, 0, z); p.scale.setScalar(1.2); root.add(p); });
@@ -233,11 +324,19 @@ function buildClinic(scene) {
     { skin: '#e2b48f', hair: 0x6b4428, top: 0x2f3440, legs: 0x26262b, glasses: true, long: true },
     { skin: '#d9a77f', hair: 0x3b2618, top: 0x3b2c24, legs: 0x26262b, glasses: true, beard: '#3b2618' },
   ];
+  const doors = [];
   const rooms = roomInfo.map((r, i) => {
     const g = new THREE.Group(); root.add(g);
     const rot = r.side < 0 ? Math.PI / 2 : -Math.PI / 2;
     g.add(box(0.03, WALL_H, 7.85, flat(r.wall, 0.9), r.side * (OUT - T / 2 - 0.02), WALL_H / 2, r.zc));
-    const ds = sign([[`Room ${pad(i + 1)}`, 0.24, '400'], [r.name, 0.2]], 1.6, 0.55); ds.position.set(r.side * (CORR - 0.09), 1.6, r.doorZ - DOOR_W / 2 - 0.95); ds.rotation.y = rot; root.add(ds);
+    // the door: swings open into the room as you get close. The chair's name is on it.
+    const pivot = new THREE.Group(); pivot.position.set(r.side * CORR, 0, r.doorZ + DOOR_W / 2); root.add(pivot);
+    const panel = box(0.06, DOOR_H - 0.02, DOOR_W - 0.04, MAT.black, 0, DOOR_H / 2, -DOOR_W / 2); pivot.add(panel);
+    const pq = doorPlaque(i, r); pq.position.set(-r.side * 0.035, 1.45, -DOOR_W / 2); pq.rotation.y = rot; pivot.add(pq);
+    const pq2 = doorPlaque(i, r); pq2.position.set(r.side * 0.035, 1.45, -DOOR_W / 2); pq2.rotation.y = -rot; pivot.add(pq2);
+    pivot.add(box(0.05, 0.04, 0.16, MAT.yellow, -r.side * 0.06, 1.05, -(DOOR_W - 0.18)), box(0.05, 0.04, 0.16, MAT.yellow, r.side * 0.06, 1.05, -(DOOR_W - 0.18)));
+    pivot.traverse((o) => { if (o.isMesh) o.userData.door = i; });
+    doors.push({ pivot, side: r.side, i, open: 0, at: V(r.side * CORR, 0, r.doorZ) });
     const pairZ = r.zc - 1.0;
     let patient = V(r.cx + r.side * 1.25, 0, pairZ), seat = V(r.cx - r.side * 1.0, 0, pairZ + 0.2), seatH = 0.47, chairLook;
     if (r.scene === 'bed') {
@@ -258,7 +357,7 @@ function buildClinic(scene) {
     const room = new THREE.PointLight(0xfff4e4, 1.1, 9, 1.6); room.position.set(r.cx, 2.9, r.zc); g.add(room);
     return { ...r, therapist, patient, chairLook, seatH, look: looks[i], clockHand: ck.userData.hand };
   });
-  return { ceilings, receptionist, rooms };
+  return { ceilings, rooms, doors };
 }
 
 /* ---------- the chair models ---------- */
@@ -284,6 +383,37 @@ function placeChair(scene, room) {
   }, undefined, () => res(null)));
 }
 
+/* ---------- you: your own arms and legs, drawn on top of the view ---------- */
+function makeMe() {
+  const skin = flat('#e0b08c', 0.8), sleeve = flat(0x1b1b1b, 0.95), trousers = flat(0x55524c, 0.95), shoe = flat(0x161616, 0.6);
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const arm = (s) => {                                   // origin = wrist; the sleeve runs back towards you, the hand points away
+    const g = new THREE.Group();
+    g.add(box(0.085, 0.085, 0.55, sleeve, 0, 0, 0.31), box(0.095, 0.095, 0.035, sleeve, 0, 0, 0.04),
+          box(0.05, 0.04, 0.04, skin, 0, 0, 0.005), box(0.072, 0.026, 0.08, skin, 0, 0, -0.045));
+    for (let f = 0; f < 4; f++) { const fg = box(0.015, 0.019, 0.062 - Math.abs(f - 1.5) * 0.008, skin, (-0.027 + f * 0.018) * -s, -0.006, -0.112); fg.rotation.x = -0.25; g.add(fg); }
+    const th = box(0.02, 0.02, 0.055, skin, -s * 0.043, 0.002, -0.035); th.rotation.y = s * 0.5; g.add(th);
+    body.add(g); return g;
+  };
+  const leg = (s) => {                                   // origin = knee; the thigh runs back towards you, the shin hangs down
+    const g = new THREE.Group();
+    g.add(box(0.17, 0.15, 0.62, trousers, 0, 0, 0.31), box(0.15, 0.55, 0.15, trousers, 0, -0.29, -0.01), box(0.15, 0.08, 0.27, shoe, 0, -0.6, -0.07));
+    body.add(g); return g;
+  };
+  return { root, body, parts: { armL: arm(-1), armR: arm(1), legL: leg(-1), legR: leg(1) }, skin, trousers, skinBase: skin.color.clone(), trBase: trousers.color.clone() };
+}
+// poses, in camera space: [x, y, z, rotX, rotY, rotZ] for each limb
+const OFF = { legL: [-0.12, -1.5, -0.5, 0, 0, 0], legR: [0.12, -1.5, -0.5, 0, 0, 0] };
+const POSES = {
+  hidden: { armL: [-0.3, -1, -0.4, 0, 0, 0], armR: [0.3, -1, -0.4, 0, 0, 0], ...OFF },
+  walk:   { armL: [-0.21, -0.27, -0.5, 0.42, -0.22, 0.25], armR: [0.21, -0.27, -0.5, 0.42, 0.22, -0.25], ...OFF },
+  seat:   { armL: [-0.19, -0.27, -0.6, 0.5, -0.05, 0.25], armR: [0.19, -0.27, -0.6, 0.5, 0.05, -0.25], legL: [-0.12, -0.33, -0.74, 0.28, 0.04, 0], legR: [0.12, -0.33, -0.74, 0.28, -0.04, 0] },
+  cuck:   { armL: [-0.05, -0.26, -0.6, 0.55, -0.6, 0.1], armR: [0.05, -0.26, -0.6, 0.55, 0.6, -0.1], legL: [-0.12, -0.33, -0.74, 0.28, 0.04, 0], legR: [0.12, -0.33, -0.74, 0.28, -0.04, 0] },
+  cafe:   { armL: [-0.3, -0.33, -0.4, 1.1, -0.25, 0.3], armR: [0.3, -0.33, -0.4, 1.1, 0.25, -0.3], legL: [-0.12, -0.4, -0.58, 0.12, 0.05, 0], legR: [0.12, -0.4, -0.58, 0.12, -0.05, 0] },
+  beach:  { armL: [-0.36, -0.28, -0.44, 0.15, -0.8, 0.7], armR: [0.36, -0.28, -0.44, 0.15, 0.8, -0.7], legL: [-0.13, -0.22, -0.48, 0.75, 0.06, 0], legR: [0.13, -0.22, -0.48, 0.75, -0.06, 0] },
+  floor:  { armL: [-0.36, -0.36, -0.36, 1.0, -0.35, 0.35], armR: [0.36, -0.36, -0.36, 1.0, 0.35, -0.35], legL: [-0.2, -0.35, -0.75, 0.1, -0.28, 0], legR: [0.2, -0.35, -0.75, 0.1, 0.28, 0] },
+};
+
 /* =================================================================
    the game
 ================================================================= */
@@ -293,48 +423,62 @@ function Clinic(el) {
   el.classList.add('kcl');
   el.innerHTML = `
     <canvas class="kcl-canvas"></canvas>
-    <div class="kcl-start"><div class="kcl-logo"><i>mind place</i><b>therapy clinic</b></div><span>click to enter</span></div>
-    <div class="kcl-hud"><span class="kcl-you">you</span><span class="kcl-clock"></span></div>
+    <div class="kcl-start">
+      <p class="kcl-meta kcl-meta-top">Fee: free&ensp;/&ensp;50 min</p>
+      <h1 class="kcl-title"><span>Therapy chair</span><span>simulator</span></h1>
+      <p class="kcl-meta kcl-meta-bottom">Size: 16 m wide · 30 m deep<br>Rooms: 6 &nbsp;·&nbsp; Comfortable chairs: 0<br>Note: ground floor, no receptionist</p>
+      <span class="kcl-enter">click to enter</span>
+    </div>
+    <div class="kcl-hud"><span class="kcl-you">you</span><span class="kcl-where">lobby</span><span class="kcl-clock"></span></div>
     <div class="kcl-health"><i></i></div>
     <div class="kcl-think"></div>
     <div class="kcl-blood"></div>
+    <div class="kcl-prompt"><div class="kcl-prompt-line"></div><button class="kcl-prompt-btn" type="button"><kbd>S</kbd><span></span></button></div>
     <div class="kcl-over"><div><i>session over</i><p>you sat with a little too much discomfort.</p><button class="kcl-act kcl-again">try again</button></div></div>
-    <div class="kcl-dlg" aria-live="polite"><div class="kcl-dlg-name"></div><div class="kcl-dlg-text"></div><div class="kcl-dlg-body"></div><div class="kcl-dlg-actions"></div></div>
+    <div class="kcl-dlg">
+      <div class="kcl-dlg-head"><span class="kcl-dlg-name">Therapist</span><span class="kcl-dlg-room"></span></div>
+      <div class="kcl-log" aria-live="polite"></div>
+      <div class="kcl-extra"></div>
+      <form class="kcl-talk"><input type="text" placeholder="type to talk…" autocomplete="off" spellcheck="false" maxlength="240" aria-label="Talk to the therapist"></form>
+      <div class="kcl-dlg-actions"><button class="kcl-act ghost kcl-standup" type="button">stand up&ensp;<kbd>esc</kbd></button></div>
+    </div>
     <div class="kcl-hint"></div>
     <div class="kcl-loading"><span>loading…</span></div>`;
   const canvas = el.querySelector('canvas');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x141414);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.autoClear = false;
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(YELLOW);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2a6, 0.55));
   renderer.toneMappingExposure = 0.9;
   const cam = new THREE.PerspectiveCamera(60, 1, 0.05, 200);
+  // your body gets its own little scene so it never pokes through walls
+  const vmScene = new THREE.Scene(), vmCam = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
+  vmScene.add(new THREE.HemisphereLight(0xffffff, 0x8a847a, 1.5));
+  const vd = new THREE.DirectionalLight(0xffffff, 1.3); vd.position.set(0.6, 1, 0.5); vmScene.add(vd);
+  const me = makeMe(); vmScene.add(me.root);
+  let vmPose = 'hidden';
+  Object.entries(POSES.hidden).forEach(([k, q]) => { me.parts[k].position.set(q[0], q[1], q[2]); });
 
-  const { ceilings, receptionist, rooms } = buildClinic(scene);
-  const people = () => [receptionist, ...rooms.map((r) => r.therapist).filter(Boolean)];
+  const { ceilings, rooms, doors } = buildClinic(scene);
+  const people = () => rooms.map((r) => r.therapist).filter(Boolean);
   const tagPerson = (p) => p.traverse((o) => { if (o.isMesh) o.userData.person = p; });
   people().forEach(tagPerson);
   let loaded = 0;
   rooms.forEach((r) => { r.onReady = tagPerson; placeChair(scene, r).then(() => { if (++loaded === rooms.length) el.classList.add('kcl-ready'); }); });
-  setTimeout(() => el.classList.add('kcl-ready'), 4000);
-
-  // a see-through yellow head around everything, seen on the way in
-  const head = new THREE.Group(); scene.add(head);
-  const glass = new THREE.MeshStandardMaterial({ color: YELLOW, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false, roughness: 0.3 });
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 28), glass); skull.scale.set(14, 11, 22); skull.position.set(0, 3.5, -5.5); head.add(skull);
-  [-1, 1].forEach((s) => { const e = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), glass); e.scale.set(1.3, 3.4, 2.8); e.position.set(s * 14.1, 3.2, -5); head.add(e); });
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(6, 7, 8, 32, 1, true), glass); neck.position.set(0, -9.5, -6); head.add(neck);
+  setTimeout(() => el.classList.add('kcl-ready'), 5000);
 
   /* ---- camera ---- */
-  let mode = 'intro', yaw = 0, pitch = 0, anim = null, current = -1, booked = -1, effect = null, shake = 0, roll = 0;
-  const pos = V(0, EYE, 8.85);
+  let mode = 'intro', yaw = 0, pitch = 0, seatPitch = 0, anim = null, effect = null, shake = 0, roll = 0, bleed = 0, stepping = false, inRoom = -1, whereKey = 'lobby';
+  const START = V(0, EYE, 8.2);
+  const pos = START.clone();
   ceilings.forEach((c) => { c.visible = false; });
   const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
   const povQuat = () => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ'));
   const yawPitchTo = (f, t) => { const d = t.clone().sub(f); return [Math.atan2(-d.x, -d.z), Math.atan2(d.y, Math.hypot(d.x, d.z))]; };
   const lerpAngle = (a, b, t) => { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
+  const roomAt = (x, z) => roomInfo.findIndex((q) => Math.sign(x) === q.side && Math.abs(z - q.zc) < 4 && Math.abs(x) > CORR + 0.1);
   function flyTo(endPos, endLook, dur, done, arc = 0) {
     const sp = cam.position.clone(), sq = cam.quaternion.clone(); roll = 0;
     [yaw, pitch] = yawPitchTo(endPos, endLook); const eq = povQuat();
@@ -343,20 +487,21 @@ function Clinic(el) {
       done: () => { pos.copy(endPos); mode = 'walk'; anim = null; done && done(); } };
   }
   function route(i) {
+    const here = roomAt(pos.x, pos.z), r = roomInfo[i];
+    if (here === i) return [pos.clone().setY(EYE), r.view.clone()];
     const pts = [pos.clone().setY(EYE)];
-    const here = roomInfo.find((q) => Math.sign(pos.x) === q.side && Math.abs(pos.z - q.zc) < 4 && Math.abs(pos.x) > CORR);
-    if (here) { pts.push(V(here.side * (CORR + 0.6), EYE, here.doorZ)); pts.push(V(0, EYE, here.doorZ)); }
-    else if (pos.z > RECEP_BACK) { pts.push(V(pos.x > 0 ? 0.6 : -0.6, EYE, 4.0)); pts.push(V(0, EYE, RECEP_BACK - 0.5)); }
-    if (i < 0) { pts.push(V(0, EYE, RECEP_BACK + 0.4)); pts.push(V(0.6, EYE, 3.9)); }
-    else { const r = roomInfo[i]; pts.push(V(0, EYE, r.doorZ), V(r.side * (CORR + 0.2), EYE, r.doorZ), r.view.clone()); }
+    if (here >= 0) { const q = roomInfo[here]; pts.push(V(q.side * (CORR + 0.6), EYE, q.doorZ), V(0, EYE, q.doorZ)); }
+    else if (pos.z > RECEP_BACK) pts.push(V(0, EYE, RECEP_BACK + 0.6), V(0, EYE, RECEP_BACK - 0.5));
+    pts.push(V(0, EYE, r.doorZ), V(r.side * (CORR + 0.2), EYE, r.doorZ), r.view.clone());
     return pts.filter((p, k) => k === 0 || p.distanceTo(pts[k - 1]) > 0.05);
   }
   function walk(pts, endLook, done) {
     const segs = []; let total = 0;
     for (let k = 1; k < pts.length; k++) { const L = pts[k].distanceTo(pts[k - 1]); segs.push(L); total += L; }
+    if (!total) { done && done(); return; }
     const sy = yaw, sp = pitch, [ey, ep] = yawPitchTo(pts[pts.length - 1], endLook); roll = 0;
-    mode = 'moving';
-    anim = { t0: performance.now(), dur: reduceMotion ? 1 : Math.max(1200, total / 2.8 * 1000), run: (k) => {
+    mode = 'moving'; hidePrompt();
+    anim = { t0: performance.now(), dur: reduceMotion ? 1 : Math.max(900, total / 2.8 * 1000), step: true, run: (k) => {
       const e = ease(k), d = e * total; let acc = 0, s = 0;
       while (s < segs.length - 1 && acc + segs[s] < d) { acc += segs[s]; s++; }
       pos.lerpVectors(pts[s], pts[s + 1] || pts[s], Math.min(1, segs[s] ? (d - acc) / segs[s] : 1));
@@ -368,162 +513,165 @@ function Clinic(el) {
   }
 
   /* ---- UI ---- */
-  const dlg = el.querySelector('.kcl-dlg'), $name = dlg.querySelector('.kcl-dlg-name'), $text = dlg.querySelector('.kcl-dlg-text'), $body = dlg.querySelector('.kcl-dlg-body'), $acts = dlg.querySelector('.kcl-dlg-actions');
+  const dlg = el.querySelector('.kcl-dlg'), $room = dlg.querySelector('.kcl-dlg-room'), $log = dlg.querySelector('.kcl-log'), $extra = dlg.querySelector('.kcl-extra');
+  const $form = dlg.querySelector('form'), $input = $form.querySelector('input');
   const $think = el.querySelector('.kcl-think'), $blood = el.querySelector('.kcl-blood'), $health = el.querySelector('.kcl-health'), $over = el.querySelector('.kcl-over');
-  let typing = null, timers = [], intervals = [];
+  const $prompt = el.querySelector('.kcl-prompt'), $where = el.querySelector('.kcl-where');
+  const finePointer = !matchMedia('(pointer: coarse)').matches;
+  let timers = [], intervals = [], session = null;
   const later = (ms, fn) => timers.push(setTimeout(fn, ms));
   const every = (ms, fn) => intervals.push(setInterval(fn, ms));
   const clearTimers = () => { timers.forEach(clearTimeout); intervals.forEach(clearInterval); timers = []; intervals = []; };
-  function say(who, text, { body = '', actions = [], person: p } = {}) {
-    clearInterval(typing); dlg.classList.add('on');
-    $name.textContent = who; $body.innerHTML = body; $acts.innerHTML = '';
-    actions.forEach((a) => { const b = document.createElement('button'); b.className = 'kcl-act' + (a.ghost ? ' ghost' : ''); b.textContent = a.label; b.disabled = !!a.disabled;
-      b.addEventListener('click', (e) => { e.stopPropagation(); a.go(); }); $acts.appendChild(b); });
-    if (p) p.userData.talk = Math.min(3, text.length * 0.03);
-    let n = 0; $text.textContent = reduceMotion ? text : '';
-    if (!reduceMotion) typing = setInterval(() => { n += 2; $text.textContent = text.slice(0, n); if (n >= text.length) clearInterval(typing); }, 22);
-  }
-  const hush = () => { clearInterval(typing); dlg.classList.remove('on'); };
   const hint = (t) => { el.querySelector('.kcl-hint').textContent = t || ''; };
-  function think(text, ms = 2600) {                      // your own thoughts, Sims-style
+  function think(text, ms = 2600) {                      // your own thoughts
     $think.textContent = text; $think.classList.remove('on'); void $think.offsetWidth; $think.classList.add('on');
     later(ms, () => $think.classList.remove('on'));
   }
   function resetEffects() {
     el.classList.remove('kcl-bleed', 'kcl-stuck'); $health.classList.remove('on'); $blood.style.setProperty('--b', '0'); $think.classList.remove('on');
-    effect = null; roll = 0; rooms.forEach((r) => { if (r.therapist) r.therapist.userData.still = false; });
+    effect = null; roll = 0; bleed = 0; rooms.forEach((r) => { if (r.therapist) r.therapist.userData.still = false; });
+  }
+  function showPrompt(i, line) {
+    const id = ROOMS[i].id, t = rooms[i].therapist;
+    el.querySelector('.kcl-prompt-line').innerHTML = `<b>Therapist</b> ${esc(line || GREET[id])}`;
+    $prompt.querySelector('span').textContent = `sit on the ${ROOMS[i].name.replace(/^the /i, '')}`;
+    $prompt.classList.add('on');
+    if (t && id !== 'cuck' && !line) { t.userData.wave = 1.2; t.userData.talk = 1; }
+  }
+  const hidePrompt = () => $prompt.classList.remove('on');
+  function updateWhere() {
+    const i = mode === 'walk' ? roomAt(pos.x, pos.z) : inRoom;
+    const key = i >= 0 ? 'r' + i : pos.z > RECEP_BACK ? 'lobby' : 'corridor';
+    if (key === whereKey && i === inRoom) return;
+    whereKey = key; $where.textContent = i >= 0 ? `room ${pad(i + 1)}` : key;
+    if (i !== inRoom) { inRoom = i; if (i >= 0) { hint(''); showPrompt(i); } else hidePrompt(); }
   }
 
-  /* ---- the story ---- */
-  function checkIn() {
-    clearTimers(); resetEffects(); hint(''); receptionist.userData.wave = 1.2;
-    const chosen = new Set();
-    say('Receptionist', 'Hi. What do you want to talk about today? Pick as many as you like.', {
-      person: receptionist,
-      body: `<div class="kcl-opts">${ANSWERS.map((o, k) => `<button class="kcl-opt" data-k="${k}">${esc(o.t)}</button>`).join('')}</div>`,
-      actions: [{ label: 'That’s it', disabled: true, go: () => book([...chosen]) }],
+  /* ---- the session: you type, they answer ---- */
+  function addLine(who, text) {
+    const d = document.createElement('div'); d.className = 'kcl-line kcl-l-' + who;
+    d.innerHTML = `<b>${who === 'you' ? 'You' : 'Therapist'}</b>${esc(text)}`;
+    $log.appendChild(d); while ($log.children.length > 30) $log.firstChild.remove();
+    $log.scrollTop = $log.scrollHeight; return d;
+  }
+  function tSay(text) {
+    if (!session) return; const t = rooms[session.i].therapist;
+    addLine('them', text); if (t && !t.userData.still) t.userData.talk = Math.min(3, text.length * 0.04);
+  }
+  function openSession(i) {
+    session = { i, id: ROOMS[i].id, n: 0, used: new Set(), fl: 0 };
+    $room.textContent = `Room ${pad(i + 1)} · ${ROOMS[i].name}`;
+    $log.innerHTML = ''; $extra.innerHTML = ''; $input.value = '';
+    dlg.classList.add('on');
+    if (finePointer) setTimeout(() => $input.focus({ preventScroll: true }), 350);
+  }
+  function closeSession() { session = null; dlg.classList.remove('on'); $input.blur(); }
+  function respond(text) {
+    const s = session; if (!s) return; s.n++;
+    const t = rooms[s.i].therapist, crisis = CRISIS.test(text.toLowerCase().replace(/[’‘]/g, "'"));
+    if (s.id === 'cuck' && !crisis) { later(1100, () => session === s && tSay(AWKWARD[(s.n - 1) % AWKWARD.length])); return; }
+    const dots = addLine('them', '…'); dots.classList.add('kcl-typing'); if (t) t.userData.nod = 0.6;
+    later(550 + Math.random() * 650, () => {
+      dots.remove(); if (session !== s) return;
+      tSay(crisis ? CRISIS_LINE : replyTo(text, s.id, s.used));
+      if (!crisis && s.n % 3 === 0 && FLAVOUR[s.id].length) later(1500, () => session === s && tSay(FLAVOUR[s.id][s.fl++ % FLAVOUR[s.id].length]));
     });
-    $body.querySelectorAll('.kcl-opt').forEach((b) => b.addEventListener('click', (e) => {
-      e.stopPropagation(); const k = +b.dataset.k; chosen.has(k) ? chosen.delete(k) : chosen.add(k);
-      b.classList.toggle('on', chosen.has(k)); $acts.querySelector('button').disabled = !chosen.size;
-    }));
   }
-  function book(picks) {
-    const room = picks.map((k) => ROOMS.findIndex((r) => r.id === ANSWERS[k].room)).sort((a, b) => ROOMS[b].level - ROOMS[a].level)[0];
-    booked = room; const r = roomInfo[room];
-    say('Receptionist', `Okay. Room ${pad(room + 1)}, ${r.name}. Down the hall on your ${r.side < 0 ? 'left' : 'right'}.`, {
-      person: receptionist, actions: [{ label: 'Go', go: () => goToRoom(room) }, { label: 'I’ll walk', ghost: true, go: () => { hush(); hint('Drag to look · W A S D to walk'); } }],
-    });
-  }
-  function goToRoom(i) { hush(); hint(''); clearTimers(); resetEffects(); walk(route(i), roomInfo[i].focus, () => greet(i)); }
-  function greet(i) {
-    current = i; const t = rooms[i].therapist;
-    if (!t) return;
-    if (rooms[i].scene !== 'bed') t.userData.wave = 1.2;
-    const line = rooms[i].scene === 'bed' ? '…' : i === booked || booked < 0 ? 'Hi. Take a seat.' : 'You’re not booked in with me. Take a seat anyway.';
-    say('Therapist', line, { person: t, actions: [{ label: 'Sit down', go: () => sit(i) }, { label: 'Not yet', ghost: true, go: () => { hush(); hint('Click the therapist when you’re ready'); } }] });
-  }
-  const nextActs = (i) => [
-    { label: 'Next room', go: () => { clearTimers(); stand(i, () => goToRoom((i + 1) % ROOMS.length)); } },
-    { label: 'Reception', ghost: true, go: () => { clearTimers(); stand(i, () => { hush(); walk(route(-1), receptionist.position.clone().setY(1.0), checkIn); }); } },
-  ];
+  $form.addEventListener('submit', (e) => {
+    e.preventDefault(); const text = $input.value.trim(); if (!text || !session) return;
+    addLine('you', text); $input.value = ''; respond(text);
+  });
+  $input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); $input.blur(); getUp(); } });
+  dlg.querySelector('.kcl-standup').addEventListener('click', (e) => { e.stopPropagation(); getUp(); });
+  $prompt.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); if (inRoom >= 0) sit(inRoom); });
 
-  // sitting: every chair does something different
+  /* ---- sitting: every chair does something different, and fast ---- */
   function sit(i) {
-    hush(); clearTimers(); resetEffects();
+    if (mode !== 'walk') return;
+    Object.keys(keys).forEach((k) => { keys[k] = false; });
+    hidePrompt(); clearTimers(); resetEffects(); hint('');
     const r = rooms[i], id = ROOMS[i].id, t = r.therapist;
     const toT = (t ? t.position.clone() : r.patient.clone().add(V(0, 0, 1))).sub(r.patient).setY(0).normalize();
-    const seatPos = id === 'cafe'
-      ? t.position.clone().setY(0).addScaledVector(toT, -1.8)          // café: you're on the far end of the table, a normal distance away
+    const seatPos = id === 'cafe' && t
+      ? t.position.clone().setY(0).addScaledVector(toT, -1.8)          // café: you're on the far end of the table
       : r.patient.clone().addScaledVector(toT, 0.08);
     seatPos.y = ROOMS[i].eye;
-    const headAt = t ? t.position.clone().setY(t.userData.body.position.y + 0.55) : r.patient.clone().setY(1);
+    const headAt = t ? t.position.clone().setY(t.userData.body.position.y + 0.4) : r.patient.clone().setY(1);
     if (id === 'wooden') {
-      // try to sit… and slide straight off
+      // try to sit… and slide straight off onto the floor
       const tryPos = seatPos.clone(); tryPos.y = 1.25;
-      flyTo(tryPos, headAt, 1100, () => {
+      flyTo(tryPos, headAt, 650, () => {
         mode = 'moving'; const from = cam.position.clone();
         const slip = from.clone().addScaledVector(toT.clone().applyAxisAngle(V(0, 1, 0), Math.PI / 2), 0.6); slip.y = 0.55;
-        anim = { t0: performance.now(), dur: 650, run: (k) => { const e = k * k; cam.position.lerpVectors(from, slip, e); roll = -e * 0.45; cam.quaternion.copy(povQuat()); },
-          done: () => { anim = null; mode = 'seated'; pos.copy(slip); shake = 0.5; think('how the fuck am I supposed to sit on this?', 3800);
-            later(2800, () => say('Therapist', 'Take your time.', { person: t, actions: nextActs(i) })); } };
+        anim = { t0: performance.now(), dur: 450, run: (k) => { const e = k * k; cam.position.lerpVectors(from, slip, e); roll = -e * 0.45; cam.quaternion.copy(povQuat()); },
+          done: () => { anim = null; mode = 'seated'; pos.copy(slip); seatPitch = pitch; shake = 0.6; vmPose = 'floor';
+            think('how the fuck am I supposed to sit on this?', 3800);
+            openSession(i); later(1600, () => { roll = -0.12; tSay(OPEN[id]); }); } };
       });
       return;
     }
-    flyTo(seatPos, headAt, 1500, () => {
-      mode = 'seated'; pos.copy(seatPos);
+    flyTo(seatPos, headAt, 750, () => {
+      mode = 'seated'; pos.copy(seatPos); seatPitch = pitch;
+      vmPose = { beach: 'beach', cafe: 'cafe', cuck: 'cuck' }[id] || 'seat';
+      openSession(i);
+      if (id === 'cuck') { if (t) t.userData.still = true; later(500, () => tSay(OPEN[id])); }
+      else later(id === 'beach' || id === 'spiky' ? 900 : 350, () => tSay(OPEN[id]));
       if (id === 'folding') {
-        talk(i);
-        later(5000, () => { think('ow. my butt.'); shake = 0.3; });
-        later(12000, () => { think('it’s getting worse.'); shake = 0.35; roll = 0.04; });
-        later(19000, () => { think('can’t feel my legs now.'); shake = 0.35; roll = -0.04; });
+        later(900, () => { think('ow. my butt.'); shake = 0.35; });
+        later(10000, () => { think('it’s getting worse.'); shake = 0.35; roll = 0.04; });
+        later(20000, () => { think('can’t feel my legs now.'); shake = 0.35; roll = -0.04; });
       } else if (id === 'beach') {
         // you sink in and your limbs get stuck
-        roll = 0.12; pitch -= 0.15; shake = 0.6;
+        roll = 0.12; pitch -= 0.12; seatPitch = pitch; shake = 0.7;
         think('wait. i’m stuck.', 3000);
         el.classList.add('kcl-stuck');
-        say('Therapist', 'Are you… okay down there?', { person: t, body: '<button class="kcl-escape">press <b>esc</b> to get out</button>',
-          actions: [{ label: 'Struggle', ghost: true, go: () => { shake = 0.8; think(['nope.', 'still stuck.', 'my arm’s gone through the straps.', 'this is fine.'][Math.floor(rnd() * 4)], 1800); } }] });
+        $extra.innerHTML = '<button class="kcl-escape" type="button">press <b>esc</b> to get out</button>';
         effect = { escape: () => {
-          el.classList.remove('kcl-stuck'); shake = 1.2; think('…free.', 1800); roll = 0;
-          later(700, () => stand(i, () => say('Therapist', 'We’ll call that progress.', { person: t, actions: nextActs(i) })));
+          el.classList.remove('kcl-stuck'); shake = 1.2; think('…free.', 1800); roll = 0; $extra.innerHTML = '';
+          later(600, () => stand(i, 'We’ll call that progress.'));
         } };
       } else if (id === 'spiky') {
-        // you start bleeding out (stylised), the health bar drains, and the session ends
-        talk(i);
+        // you start bleeding (stylised), the health bar drains, and the session ends
         let hp = 100; $health.classList.add('on'); $health.firstElementChild.style.width = '100%';
-        later(1500, () => { think('ow.', 1500); shake = 0.5; el.classList.add('kcl-bleed'); });
-        later(5000, () => think('OW.', 1800));
+        later(250, () => { think('ow.', 1500); shake = 0.6; el.classList.add('kcl-bleed'); });
+        later(4500, () => think('OW.', 1800));
         later(9000, () => think('is that normal??', 2200));
         every(450, () => {
-          hp -= 4; $health.firstElementChild.style.width = Math.max(0, hp) + '%';
-          $blood.style.setProperty('--b', String(1 - hp / 100)); shake = Math.max(shake, 0.15);
+          hp -= 3; bleed = 1 - Math.max(0, hp) / 100; $health.firstElementChild.style.width = Math.max(0, hp) + '%';
+          $blood.style.setProperty('--b', String(bleed)); shake = Math.max(shake, 0.15);
           if (hp <= 0) gameOver();
         });
-      } else if (id === 'cuck') {
-        if (t) t.userData.still = true;
-        talk(i, true);
       } else if (id === 'cafe') {
-        talk(i);
-        later(4000, () => think('wait. am i sitting on the table?'));
-      } else talk(i);
+        later(900, () => think('wait. am i sitting on the table?'));
+      }
     });
   }
-  function talk(i, silent) {
-    const t = rooms[i].therapist;
-    say('Therapist', silent ? '…' : 'Go ahead. You can talk.', {
-      person: silent ? null : t,
-      body: `<label class="kcl-talk"><input type="text" placeholder="say it out loud…" autocomplete="off" spellcheck="false"></label>
-             <div class="kcl-warn">Please don’t actually type anything here. Just talk to your screen.</div><div class="kcl-listen"></div>`,
-      actions: [{ label: 'I’m done', go: () => done(i) }],
-    });
-    const input = $body.querySelector('input'), warn = $body.querySelector('.kcl-warn'), listen = $body.querySelector('.kcl-listen');
-    input.addEventListener('keydown', (e) => e.stopPropagation());
-    input.addEventListener('input', () => { input.value = ''; warn.classList.remove('shake'); void warn.offsetWidth; warn.classList.add('shake');
-      listen.textContent = silent ? '…' : 'Out loud, please.'; if (t && !silent) t.userData.nod = 0.6; });
-    const lines = silent ? AWKWARD : LISTENING; let k = 0;
-    every(silent ? 3800 : 5200, () => { listen.textContent = lines[k++ % lines.length]; listen.classList.remove('pop'); void listen.offsetWidth; listen.classList.add('pop'); if (t && !silent) t.userData.nod = 0.8; });
+  function getUp() {
+    if (mode !== 'seated' || !session) return;
+    if (effect && effect.escape) { const f = effect.escape; effect = null; f(); return; }
+    stand(session.i);
   }
-  function done(i) {
-    clearTimers(); resetEffects();
+  function stand(i, line) {
+    closeSession(); clearTimers(); resetEffects(); roll = 0; vmPose = 'walk';
     const r = roomInfo[i];
-    say('Therapist', ROOMS[i].id === 'cuck' ? '…' : 'Same time next week.', { person: rooms[i].therapist,
-      body: `<div class="kcl-done">${esc(r.name)} · discomfort ${r.level}/10</div>`, actions: nextActs(i) });
+    flyTo(r.view.clone(), r.focus, 800, () => { inRoom = i; showPrompt(i, line); });
   }
-  function stand(i, then) { hush(); roll = 0; el.classList.remove('kcl-stuck'); const r = roomInfo[i]; flyTo(r.view.clone(), r.focus, 1000, then); }
-  function gameOver() { hush(); clearTimers(); mode = 'over'; $over.classList.add('on'); }
-  el.querySelector('.kcl-again').addEventListener('click', () => {
-    $over.classList.remove('on'); resetEffects(); booked = -1;
-    pos.set(0, EYE, 8.85); cam.position.copy(pos); [yaw, pitch] = yawPitchTo(pos, receptionist.position.clone().setY(1.0)); mode = 'walk'; checkIn();
+  function gameOver() { closeSession(); clearTimers(); mode = 'over'; vmPose = 'hidden'; $over.classList.add('on'); }
+  el.querySelector('.kcl-again').addEventListener('click', (e) => {
+    e.stopPropagation(); $over.classList.remove('on'); resetEffects();
+    pos.copy(START); cam.position.copy(pos); yaw = 0; pitch = 0; cam.quaternion.copy(povQuat());
+    mode = 'walk'; vmPose = 'walk'; inRoom = -1; whereKey = ''; hidePrompt();
   });
+  el.addEventListener('click', (e) => { if (e.target.closest('.kcl-escape')) getUp(); });
 
-  el._game = { goToRoom, sit, done };          // handy for testing
+  el._game = { sit: (i) => { if (mode === 'walk') sit(i); }, goTo: (i) => walk(route(i), roomInfo[i].focus), getUp, say: (txt) => { if (session) { addLine('you', txt); respond(txt); } } };   // handy for testing
 
   /* ---- start ---- */
   el.querySelector('.kcl-start').addEventListener('click', () => {
+    if (mode !== 'intro') return;
     el.classList.add('kcl-started'); ceilings.forEach((c) => { c.visible = true; });
-    setTimeout(() => { head.visible = false; }, 900);
-    flyTo(V(0, EYE, 8.85), receptionist.position.clone().setY(1.0), 2600, () => setTimeout(checkIn, 300), 3);
+    cam.clearViewOffset(); scene.background = new THREE.Color(0x141414);
+    flyTo(START.clone(), V(0, EYE, -6), 2400, () => { vmPose = 'walk'; whereKey = ''; hint(finePointer ? 'W A S D to walk · drag to look · click a door' : 'drag to look · tap the floor or a door to walk'); }, 3);
   });
 
   /* ---- input ---- */
@@ -533,55 +681,94 @@ function Clinic(el) {
     if ((mode === 'walk' || mode === 'seated') && !el.classList.contains('kcl-stuck')) { yaw += dx * 0.004; pitch = Math.max(-1.1, Math.min(1.1, pitch + dy * 0.004)); } });
   canvas.addEventListener('pointerup', (e) => {
     const wasDrag = moved > 6; drag = null; if (wasDrag || mode !== 'walk') return;
-    const r = canvas.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, cam);
+    const rc = canvas.getBoundingClientRect(); ptr.set(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1); ray.setFromCamera(ptr, cam);
     const hit = ray.intersectObjects(scene.children, true).find((h) => h.object.isMesh && h.object.visible && h.object.material && !h.object.material.transparent);
-    if (!hit || hit.distance > 7) return;
-    const p = hit.object.userData.person;
-    if (p === receptionist) checkIn();
-    else if (p) { const i = rooms.findIndex((q) => q.therapist === p); if (i >= 0) greet(i); }
-    else if (hit.object.userData.chairOf != null) sit(hit.object.userData.chairOf);
+    if (!hit) return;
+    const u = hit.object.userData;
+    if (u.door != null && hit.distance < 18) { walk(route(u.door), roomInfo[u.door].focus); return; }
+    if (hit.distance > 9) return;
+    if (u.chairOf != null && u.chairOf === inRoom) { sit(inRoom); return; }
+    if (u.person && inRoom >= 0 && rooms[inRoom].therapist === u.person) { showPrompt(inRoom); return; }
+    if (u.floor) {                                         // tap the floor: walk there, if there's a straight way
+      const to = V(hit.point.x, EYE, hit.point.z), from = pos.clone().setY(EYE), n = Math.ceil(from.distanceTo(to) / 0.2);
+      for (let k = 1; k <= n; k++) { const p = from.clone().lerp(to, k / n); if (!canStand(p.x, p.z)) return; }
+      walk([from, to], to.clone().add(to.clone().sub(from).setY(0).normalize().multiplyScalar(3)));
+    }
   });
   canvas.addEventListener('pointercancel', () => { drag = null; });
   const keys = {};
-  const unstick = () => { if (effect && effect.escape) { const f = effect.escape; effect = null; f(); } };
   addEventListener('keydown', (e) => {
+    if (!el.classList.contains('kcl-started') || e.metaKey || e.ctrlKey) return;
     const k = e.key.toLowerCase();
-    if (k === 'escape') { unstick(); return; }
+    if (k === 'escape') { if (mode === 'seated') { e.preventDefault(); getUp(); } return; }
+    if (k === 's' && !e.repeat && mode === 'walk' && inRoom >= 0) { e.preventDefault(); sit(inRoom); return; }
     if (mode === 'walk' && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { keys[k] = true; e.preventDefault(); }
   });
   addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
-  el.addEventListener('click', (e) => { if (e.target.closest('.kcl-escape')) unstick(); });
+  addEventListener('blur', () => Object.keys(keys).forEach((k) => { keys[k] = false; }));
 
-  const resize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 1 ? 72 : 60; cam.updateProjectionMatrix(); };
+  const resize = () => {
+    const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false);
+    cam.aspect = vmCam.aspect = w / h; cam.fov = vmCam.fov = w / h < 1 ? 72 : 60;
+    if (mode === 'intro' && w / h > 1.1) cam.setViewOffset(w * 1.3, h, w * 0.3, 0, w, h); else cam.clearViewOffset();
+    cam.updateProjectionMatrix(); vmCam.updateProjectionMatrix();
+  };
   new ResizeObserver(resize).observe(el); resize();
   const $clock = el.querySelector('.kcl-clock');
   const tick = () => { $clock.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(' ', ''); }; tick(); setInterval(tick, 10000);
 
+  const red = new THREE.Color(0x7a0a14);
   let last = performance.now();
   (function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
+    stepping = !!(anim && anim.step);
     if (anim) { const k = Math.min(1, (now - anim.t0) / anim.dur); anim.run(k); if (k >= 1) anim.done(); }
-    else if (mode === 'intro') { const a = Math.sin(t * 0.12) * 0.3, r = 50; cam.position.set(Math.sin(a) * r, 26, -5.5 + Math.cos(a) * r); cam.lookAt(0, 1, -5.5); }
-    else if (mode === 'walk' || mode === 'seated') {
+    else if (mode === 'intro') {
+      // looking down into the building from above, like a cutaway drawing
+      const portrait = el.clientWidth < el.clientHeight;
+      cam.position.set(4.5 + Math.sin(t * 0.15) * 1.2, portrait ? 46 : 33, -4.5 + (portrait ? 16 : 12));
+      cam.lookAt(0, 0, -4.5);
+    } else if (mode === 'walk' || mode === 'seated') {
       if (mode === 'walk') {
         const fwd = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), str = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
         yaw += ((keys.arrowleft ? 1 : 0) - (keys.arrowright ? 1 : 0)) * dt * 1.8;
         if (fwd || str) {
+          stepping = true;
           const sp = 2.6 * dt, sx = -Math.sin(yaw), sz = -Math.cos(yaw), nx = pos.x + (sx * fwd - sz * str) * sp, nz = pos.z + (sz * fwd + sx * str) * sp;
           if (canStand(nx, pos.z)) pos.x = nx;
           if (canStand(pos.x, nz)) pos.z = nz;
           pos.y = EYE + Math.sin(now / 120) * 0.02;
-          const here = roomInfo.find((q) => Math.sign(pos.x) === q.side && Math.abs(pos.z - q.zc) < 4 && Math.abs(pos.x) > CORR);
-          current = here ? here.i : -1;
         }
+        updateWhere();
       }
       shake *= Math.pow(0.08, dt);
       cam.position.copy(pos).add(V((Math.random() - .5) * shake * 0.05, (Math.random() - .5) * shake * 0.05, 0));
       cam.quaternion.copy(povQuat());
     }
+    // doors swing open as you come near
+    doors.forEach((d) => {
+      const near = mode !== 'intro' && Math.hypot(cam.position.x - d.at.x, cam.position.z - d.at.z) < 2.6;
+      d.open += ((near ? 1 : 0) - d.open) * Math.min(1, dt * 5);
+      d.pivot.rotation.y = -d.side * d.open * 1.5;
+    });
+    // your arms and legs
+    const pose = POSES[vmPose], kk = 1 - Math.pow(0.0008, dt);
+    for (const name in me.parts) {
+      const p = me.parts[name], q = pose[name];
+      p.position.x += (q[0] - p.position.x) * kk; p.position.y += (q[1] - p.position.y) * kk; p.position.z += (q[2] - p.position.z) * kk;
+      p.rotation.x += (q[3] - p.rotation.x) * kk; p.rotation.y += (q[4] - p.rotation.y) * kk; p.rotation.z += (q[5] - p.rotation.z) * kk;
+    }
+    const sw = stepping ? Math.sin(now / 120) : 0;
+    me.body.position.set(Math.cos(now / 240) * 0.006 * (stepping ? 1 : 0), sw * 0.012 + Math.sin(t * 1.6) * 0.003, 0);
+    me.body.rotation.x = mode === 'seated' ? -(pitch - seatPitch) : 0;          // seated: your legs stay put when you look around
+    me.root.position.set((Math.random() - .5) * shake * 0.02, (Math.random() - .5) * shake * 0.02, 0);
+    if (el.classList.contains('kcl-stuck')) { me.parts.armL.rotation.z += Math.sin(t * 23) * shake * 0.05; me.parts.armR.rotation.z -= Math.sin(t * 19) * shake * 0.05; }
+    me.skin.color.lerpColors(me.skinBase, red, bleed * 0.75); me.trousers.color.lerpColors(me.trBase, red, bleed * 0.6);
+
     people().forEach((p) => animatePerson(p, t, dt));
     rooms.forEach((r) => { r.clockHand.rotation.z = -t * 0.6; });
-    renderer.render(scene, cam);
+    renderer.clear(); renderer.render(scene, cam);
+    if (mode !== 'intro') { renderer.clearDepth(); renderer.render(vmScene, vmCam); }
     requestAnimationFrame(loop);
   })(last);
 }
