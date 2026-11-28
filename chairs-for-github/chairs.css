@@ -308,3 +308,14 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 .kc-title .kc-shop:hover span { transform: translate(3px, -3px); }
 .kc-shoplink { text-decoration: underline; text-underline-offset: 2px; cursor: alias; }
 .kc-shoplink:hover { text-decoration-thickness: 2px; }
+
+/* flashing "click to preview" over the chair (fades away while the chair is enlarged on hover) */
+.kc-cta {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 3; pointer-events: none; white-space: nowrap;
+  font-family: var(--kc-body, ibm-plex-mono-hzqeax, "IBM Plex Mono", monospace);
+  font-size: 13px; letter-spacing: .28em; margin-right: -.28em; text-transform: uppercase; color: var(--kc-ink);
+  animation: kc-flash 1.1s steps(2, jump-none) infinite; transition: opacity .3s;
+}
+@keyframes kc-flash { 50% { opacity: 0; } }
+.kc-lift .kc-cta { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .kc-cta { animation: none; } }
