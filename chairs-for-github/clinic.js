@@ -725,10 +725,9 @@ function Clinic(el) {
   el.innerHTML = `
     <canvas class="kcl-canvas"></canvas>
     <div class="kcl-start">
-      <p class="kcl-meta kcl-meta-top">Fee: free&ensp;/&ensp;50 min</p>
-      <h1 class="kcl-title"><span>Therapy chair</span><span>simulator</span></h1>
-      <p class="kcl-meta kcl-meta-bottom">Size: 16 m wide · 30 m deep<br>Rooms: 6 &nbsp;·&nbsp; Comfortable chairs: 0<br>Note: ground floor, no receptionist</p>
-      <span class="kcl-enter">click to enter</span>
+      <div class="kcl-titles"><h1 class="kcl-title">Sit with discomfort</h1><p class="kcl-sub-title">Therapy chair simulator</p></div>
+      <p class="kcl-meta kcl-meta-bottom">Size: 16 m wide · 30 m deep<br>Rooms: 6 &nbsp;·&nbsp; Comfortable chairs: 0</p>
+      <span class="kcl-enter">drag to look around · click to enter</span>
     </div>
     <div class="kcl-hud"><span class="kcl-you">you</span><span class="kcl-where">lobby</span></div>
     <div class="kcl-health"><span></span><i></i></div>
@@ -1213,12 +1212,28 @@ function Clinic(el) {
   el._game = { sit: (i) => { if (mode === 'walk') sit(i); }, goTo: (i) => walk(route(i), roomInfo[i].focus), getUp, walkTo: (x, z, lx, lz) => walk([pos.clone().setY(EYE), V(x, EYE, z)], V(lx, 1.3, lz)), talk: () => openReception(), say: (txt) => { if (session) { addLine('you', txt); respond(txt); } }, drain: (hp = 31) => { if (meter) meter.hp = hp; } };   // handy for testing
 
   /* ---- start ---- */
-  el.querySelector('.kcl-start').addEventListener('click', () => {
+  const orbit = { yaw: 0.36, pitch: 1.2, dist: 47, vy: 0, drag: null, moved: 0, pinch: 0, idle: 0 };
+  const $start = el.querySelector('.kcl-start'), touches = new Map();
+  $start.addEventListener('pointerdown', (e) => { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); orbit.drag = { x: e.clientX, y: e.clientY }; orbit.moved = 0; $start.setPointerCapture(e.pointerId); $start.classList.add('grabbing'); });
+  $start.addEventListener('pointermove', (e) => {
+    if (!orbit.drag || mode !== 'intro') return;
+    const prev = touches.get(e.pointerId); touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) {                                   // pinch to zoom
+      const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (orbit.pinch) orbit.dist = Math.max(14, Math.min(75, orbit.dist * orbit.pinch / d)); orbit.pinch = d; orbit.moved = 99; return;
+    }
+    const dx = e.clientX - orbit.drag.x, dy = e.clientY - orbit.drag.y; orbit.drag = { x: e.clientX, y: e.clientY }; orbit.moved += Math.abs(dx) + Math.abs(dy);
+    orbit.yaw -= dx * 0.006; orbit.vy = -dx * 0.006; orbit.pitch = Math.max(0.35, Math.min(1.5, orbit.pitch + dy * 0.004)); orbit.idle = 0;
+  });
+  const endDrag = (e) => { touches.delete(e.pointerId); if (touches.size < 2) orbit.pinch = 0; $start.classList.remove('grabbing'); const click = orbit.moved < 6; orbit.drag = null; if (click && e.type === 'pointerup') enter(); };
+  $start.addEventListener('pointerup', endDrag); $start.addEventListener('pointercancel', endDrag);
+  $start.addEventListener('wheel', (e) => { if (mode !== 'intro') return; e.preventDefault(); orbit.dist = Math.max(14, Math.min(75, orbit.dist * (1 + e.deltaY * 0.001))); orbit.idle = 0; }, { passive: false });
+  function enter() {
     if (mode !== 'intro') return;
     el.classList.add('kcl-started'); ceilings.forEach((c) => { c.visible = true; });
     cam.clearViewOffset(); scene.background = new THREE.Color(0x141414);
     flyTo(START.clone(), V(0, EYE, -6), 2400, () => { vmPose = 'walk'; whereKey = ''; hint(finePointer ? 'W A S D to walk · drag to look · click a door' : 'drag to look · tap the floor or a door to walk'); }, 3);
-  });
+   }
 
   /* ---- input ---- */
   let drag = null, moved = 0; const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
@@ -1265,9 +1280,13 @@ function Clinic(el) {
   const resize = () => {
     const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
     cam.aspect = vmCam.aspect = w / h; baseFov = w / h < 1 ? 72 : 60; if (mode !== 'replay') cam.fov = baseFov; vmCam.fov = baseFov;
-    if (mode === 'intro' && w / h > 1.1) cam.setViewOffset(w * 1.3, h, w * 0.3, 0, w, h); else cam.clearViewOffset();
+    if (mode === 'intro') cam.setViewOffset(w, h * 1.3, 0, 0, w, h); else cam.clearViewOffset();   // home: the building sits a little lower, under the title
     cam.updateProjectionMatrix(); vmCam.updateProjectionMatrix();
+    // the title always fits the width, whatever font loads
+    const $t = el.querySelector('.kcl-title'); $t.style.fontSize = ''; const fs = parseFloat(getComputedStyle($t).fontSize);
+    if ($t.scrollWidth > w * 0.95) $t.style.fontSize = (fs * w * 0.95 / $t.scrollWidth) + 'px';
   };
+  document.fonts && document.fonts.ready.then(() => resize());
   new ResizeObserver(resize).observe(el); resize();
   const $clock = { set textContent(v) {} };
   const tick = () => { $clock.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(' ', ''); }; tick(); setInterval(tick, 10000);
@@ -1281,9 +1300,11 @@ function Clinic(el) {
     if (anim) { const k = Math.min(1, (now - anim.t0) / anim.dur); anim.run(k); if (k >= 1) anim.done(); }
     else if (mode === 'replay' && cut) updateCut(now);
     else if (mode === 'intro') {
-      // looking down into the building from above, like a cutaway drawing
+      // looking down into the building from above, like a cutaway drawing — you can turn it and zoom it
       const portrait = el.clientWidth < el.clientHeight;
-      cam.position.set(4.5 + Math.sin(t * 0.15) * 1.2, portrait ? 46 : 33, -4.5 + (portrait ? 16 : 12));
+      if (!orbit.drag) { orbit.yaw += orbit.vy; orbit.vy *= Math.pow(0.04, dt); orbit.idle += dt; if (orbit.idle > 2.5) orbit.yaw += Math.sin(t * 0.15) * 0.0006; }
+      const d = orbit.dist * (portrait ? 1.4 : 1), cp = Math.cos(orbit.pitch);
+      cam.position.set(Math.sin(orbit.yaw) * cp * d, Math.sin(orbit.pitch) * d, -4.5 + Math.cos(orbit.yaw) * cp * d);
       cam.lookAt(0, 0, -4.5);
     } else if (mode === 'walk' || mode === 'seated') {
       if (mode === 'walk') {
