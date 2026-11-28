@@ -74,6 +74,13 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 }
 .kc-pop.kc-p2 .kc-pop-canvas { transform: translateY(-38vh) scale(.8); opacity: .18; filter: blur(4px); }
 
+/* the stage holds the chair, photo and text; "next one" slides it sideways */
+.kc-stage { position: absolute; inset: 0; transition: transform .56s cubic-bezier(.55,0,.75,.2); will-change: transform; }
+.kc-pop.kc-out .kc-stage { transform: translateX(-100%); }
+.kc-pop.kc-in .kc-stage { transform: translateX(100%); }
+.kc-pop:not(.kc-out) .kc-stage { transition: transform .75s cubic-bezier(.2,.8,.25,1); }
+.kc-instant .kc-stage { transition: none !important; }
+
 /* the photo slides up over the universe */
 .kc-card {
   position: absolute; left: 50%; top: 50%; z-index: 2; margin: 0;
@@ -95,8 +102,14 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
   font-family: var(--kc-head, nimbus-sans-narrow-m5f8vv, "Nimbus Sans Narrow", "Arial Narrow", sans-serif) !important; font-weight: 700 !important;
   font-size: var(--kc-namesize, 4.6vw) !important; line-height: .86 !important; overflow-wrap: normal; word-break: keep-all; letter-spacing: -.04em !important;
 }
-.kc-title > *, .kc-copy > * { opacity: 0; transform: translateY(26px); filter: blur(6px); transition: opacity .6s, transform .8s cubic-bezier(.2,.8,.2,1), filter .6s; }
-.kc-pop.ready .kc-title > *, .kc-pop.ready .kc-copy > * { opacity: 1; transform: none; filter: none; }
+.kc-title > *, .kc-copy > * {
+  opacity: 0; visibility: hidden; transform: translateY(22px);
+  transition: opacity .22s ease, transform .22s ease, visibility 0s linear .22s;
+}
+.kc-pop.ready .kc-title > *, .kc-pop.ready .kc-copy > * {
+  opacity: 1; visibility: visible; transform: none;
+  transition: opacity .7s ease, transform .9s cubic-bezier(.2,.8,.2,1), visibility 0s;
+}
 .kc-pop.ready .kc-name { transition-delay: .3s; }
 .kc-pop.ready .kc-title-level { transition-delay: .45s; }
 .kc-pop.ready .kc-desc { transition-delay: .55s; }
@@ -114,7 +127,6 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 @media (max-width: 767px) {
   .kc-card { width: 90vw; }
   .kc-copy { left: 6vw; right: 6vw; width: auto; top: 5vh; transform: none; }
-  .kc-next-link { right: 6vw; bottom: auto; top: 1.5vh; }
   .kc-desc { font-size: 12px !important; }
   .kc-title { left: 6vw; right: 6vw; bottom: 4vh; width: auto; }
   .kc-bar { width: 160px; }
@@ -151,7 +163,7 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 .kc-lead mark { background: var(--kc-ink); color: var(--kc-yellow); padding: .1em .25em; box-decoration-break: clone; -webkit-box-decoration-break: clone; font-weight: 700; }
 
 /* giant title band */
-.kc-head { flex: none; border-bottom: var(--kc-line); padding: clamp(12px, 2.4vh, 30px) 12px clamp(8px, 1.6vh, 20px); overflow: hidden; display: flex; align-items: center; }
+.kc-head { flex: none; border-bottom: var(--kc-line); padding: clamp(12px, 2.4vh, 30px) 12px clamp(8px, 1.6vh, 20px); overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .kc-big {
   margin: 0 !important; white-space: nowrap; display: inline-block;
   font-family: var(--kc-headfont) !important; font-weight: 700 !important; color: var(--kc-ink) !important;
@@ -219,15 +231,30 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 }
 @media (prefers-reduced-motion: reduce) { .kc-band-in { animation: none; } }
 
-/* "not the chair for the occasion?" link, bottom right of the pop-up */
+/* "not the chair for the occasion?": a jagged red speech bubble, bottom right */
 .kc-next-link {
-  position: absolute; right: 3vw; bottom: 5vh; z-index: 4;
-  background: none; border: 0; padding: 6px 0; cursor: pointer; color: #fff;
-  font: inherit; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; text-align: right;
-  opacity: 0; transform: translateY(16px); pointer-events: none;
-  transition: opacity .6s .7s, transform .8s cubic-bezier(.2,.8,.2,1) .7s;
+  position: absolute; right: 3.5vw; bottom: 6vh; z-index: 4; width: 280px; height: 84px;
+  display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 22px;
+  background: none; border: 0; cursor: pointer; color: #fff; text-align: left;
+  font-family: var(--kc-body, ibm-plex-mono-hzqeax, "IBM Plex Mono", monospace); text-transform: uppercase;
+  opacity: 0; visibility: hidden; transform: scale(.4) rotate(-8deg); transform-origin: 20% 120%;
+  transition: opacity .2s, transform .2s, visibility 0s linear .2s;
 }
-.kc-next-link span { display: inline-block; margin-left: 6px; transition: transform .25s; }
-.kc-next-link:hover span { transform: translateX(5px); }
-.kc-pop.ready .kc-next-link { opacity: .75; transform: none; pointer-events: auto; }
-.kc-pop.ready .kc-next-link:hover { opacity: 1; }
+.kc-bubble { position: absolute; left: -12px; top: -12px; width: calc(100% + 24px); height: calc(100% + 48px); z-index: -1; overflow: visible; }
+.kc-bubble polygon { fill: var(--kc-red, #741510); stroke: #000; stroke-width: 2; stroke-linejoin: round; }
+.kc-next-a { font-size: 10px; letter-spacing: .1em; opacity: .85; }
+.kc-next-b {
+  font-family: var(--kc-head, nimbus-sans-narrow-m5f8vv, "Nimbus Sans Narrow", "Arial Narrow", sans-serif);
+  font-weight: 700; font-size: 24px; line-height: 1; letter-spacing: -.01em;
+}
+.kc-next-b i { font-style: normal; display: inline-block; margin-left: 4px; transition: transform .2s; }
+.kc-pop.ready .kc-next-link {
+  opacity: 1; visibility: visible; transform: none;
+  transition: opacity .25s .9s, transform .55s cubic-bezier(.3,1.7,.5,1) .9s, visibility 0s .9s;
+  animation: kc-nudge 3.2s ease-in-out 2.5s infinite;
+}
+.kc-pop.ready .kc-next-link:hover { animation: none; transform: scale(1.06) rotate(-2deg); transition: transform .2s cubic-bezier(.3,1.7,.5,1); }
+.kc-next-link:hover .kc-next-b i { transform: translateX(5px); }
+@keyframes kc-nudge { 0%, 86%, 100% { transform: none; } 90% { transform: rotate(-3deg) scale(1.04); } 95% { transform: rotate(2deg); } }
+.kc-pop.kc-out .kc-next-link, .kc-pop.kc-in .kc-next-link { transform: scale(.96); }
+@media (max-width: 767px) { .kc-next-link { right: 6vw; bottom: auto; top: 2vh; transform-origin: 20% 120%; width: 240px; } .kc-next-b { font-size: 20px; } }
