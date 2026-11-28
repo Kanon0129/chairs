@@ -12,22 +12,22 @@ import { mergeVertices } from 'https://esm.sh/three@0.170.0/examples/jsm/utils/B
 ------------------------------------------------------------------- */
 const DEFAULT_CHAIRS = [
   { id: 'folding', name: 'The standard folding chair', level: 6,
-    model: '../fart-full.glb', full: '../fart-full.glb', image: 'images/folding.webp',
+    model: '../fart-full.glb', full: '../fart-full.glb', image: 'images/folding.webp', use: 'images/folding-use.webp',
     text: 'It’d be convenient not to dig into why you react the way you do. But guess what? This folding chair was convenient too, and look how hard it is on your arse. Put the work in on this seat now and you might be more comfortable in the future.' },
   { id: 'beach', name: 'The beach chair', level: 5,
-    model: 'models/beach.glb', full: '../beach-full.glb', image: 'images/beach.webp',
+    model: 'models/beach.glb', full: '../beach-full.glb', image: 'images/beach.webp', use: 'images/beach-use.webp',
     text: 'Need to talk about the growing gap between you and Sarah? This chair has some too! Tell your therapist what happened while trying not to accidentally push your hands through the gaps in this seat.' },
   { id: 'cafe', name: 'The fancy café chair', level: 6,
-    model: 'models/cafe.glb', full: '../cafe-full.glb', image: 'images/cafe.webp',
+    model: 'models/cafe.glb', full: '../cafe-full.glb', image: 'images/cafe.webp', use: 'images/cafe-use.webp',
     text: 'Designed to make you question where you’re supposed to sit, these chairs are perfect for unpacking awkward topics. Confess you used to fancy your sister while you and your therapist awkwardly ignore the fact that you’re sitting on the table because you thought it was the chair.' },
   { id: 'spiky', name: 'The spiky chair', level: 9,
-    model: 'models/spiky.glb', full: '../spiky-full.glb', image: 'images/spiky.webp',
+    model: 'models/spiky.glb', full: '../spiky-full.glb', image: 'images/spiky.webp', use: 'images/spiky-use.webp',
     text: 'This one’s for the dissecting the real painful stuff. Get talking about touchy-feely topics like your past while the chair pokes you from every angle. If you start getting teary-eyed, just blame it on the physical pain of sitting on the chair!' },
   { id: 'wooden', name: 'The contemporary wavy wooden art chair', level: 7,
-    model: 'models/wooden.glb', full: '../wooden-full.glb', image: 'images/wooden.webp',
+    model: 'models/wooden.glb', full: '../wooden-full.glb', image: 'images/wooden.webp', use: 'images/wooden-use.webp',
     text: 'This chair might be nice to look at, but you’ll soon figure out it’s not particularly interested in making sitting easy for you. Maybe it’ll teach you a thing or two about leaving things that aren’t serving you.' },
   { id: 'cuck', name: 'The cuck chair', level: 8,
-    model: 'models/cuck.glb', full: '../cuck-full.glb', image: 'images/cuck.webp',
+    model: 'models/cuck.glb', full: '../cuck-full.glb', image: 'images/cuck.webp', use: 'images/cuck-use.webp',
     text: 'If you’re a control freak, this chair is going to be a hard one for you (no pun intended). Perfect for practising letting go of the situation and leaving it in other people’s hands, because sometimes the wise thing to do is sit back and watch. Keep your hands on the gear stick n just enjoy the ride mannn.' },
 ];
 const CHAIRS = window.KS_CHAIRS || DEFAULT_CHAIRS;
@@ -330,14 +330,18 @@ function Pop(onChange) {
     <div class="kc-universe"></div>
     <div class="kc-stage">
       <canvas class="kc-pop-canvas"></canvas>
-      <figure class="kc-card"><img alt=""></figure>
+      <div class="kc-cards">
+        <figure class="kc-card"><img alt=""></figure>
+        <figure class="kc-card"><img alt=""></figure>
+      </div>
+      <div class="kc-scrollhint">Scroll down</div>
       <div class="kc-copy"><p class="kc-desc"></p></div>
       <div class="kc-title"><h2 class="kc-name"></h2><div class="kc-title-level"></div></div>
     </div>
     <button class="kc-next-link"><svg class="kc-bubble" aria-hidden="true"></svg>
       <span class="kc-next-t">Not the chair for the occasion? Check out the next one</span></button>`;
   document.body.appendChild(el);
-  const canvas = el.querySelector('canvas'), card = el.querySelector('.kc-card');
+  const canvas = el.querySelector('canvas'), cards = [...el.querySelectorAll('.kc-card')];
   el.addEventListener('scroll', () => { el.scrollTop = 0; el.scrollLeft = 0; });   // never let the layer itself scroll
   // the spiky speech bubble behind the "next one" button, with a lightning-bolt tail off the bottom right
   (function bubble() {
@@ -361,7 +365,7 @@ function Pop(onChange) {
     svg.setAttribute('viewBox', '0 0 300 190');
     svg.innerHTML = `<polygon points="${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}"/>`;
   })();
-  const PAGES = 2, FLY = 950, COLOUR = 1500, DRAIN = 500, LEAVE = 750;
+  const PAGES = 3, FLY = 950, COLOUR = 1500, DRAIN = 500, LEAVE = 750;
   const HOME = new THREE.Vector3(0, 0.15, 0);
   let page = 0, lockUntil = 0, wheelSum = 0, touchY = null;
   let renderer, scene, cam, model = null, dial = makeDial(1), index = 0, token = 0, hero = null;
@@ -407,6 +411,7 @@ function Pop(onChange) {
       if (Math.abs(dy) > 40) goPage(page + Math.sign(dy));
     });
     el.querySelector('.kc-next-link').addEventListener('click', (e) => { e.stopPropagation(); this.next(); });
+    cards.forEach((f, j) => f.addEventListener('click', (e) => { e.stopPropagation(); goPage(j + 1); }));
   };
   function onChair(e) {
     if (!model || page !== 0) return false;
@@ -419,7 +424,8 @@ function Pop(onChange) {
     k = Math.max(0, Math.min(PAGES - 1, k));
     if (k === page || !el.classList.contains('ready')) return;
     page = k; lockUntil = performance.now() + 900;
-    el.classList.toggle('kc-p2', k === 1);
+    el.classList.toggle('kc-p2', k >= 1);           // chair drifts up and fades
+    el.classList.toggle('kc-pg2', k === 2);         // second photo (in use) comes up
   }
   // turn a spot on the page (from the preview) into a place + size in the pop-up's 3D space
   function fromScreen(snap) {
@@ -435,7 +441,9 @@ function Pop(onChange) {
     $n.textContent = c.name;
     el.querySelector('.kc-title-level').innerHTML = levelBar(c.level);
     el.querySelector('.kc-desc').textContent = c.text;
-    const img = card.querySelector('img'); img.src = url(c.image); img.alt = c.name;
+    const [a, b] = cards.map((f) => f.querySelector('img'));
+    a.src = url(c.image); a.alt = c.name;
+    b.src = url(c.use || c.image); b.alt = c.name + ' in use';
     // shrink the title until its longest word fits the left lane
     let size = Math.min(innerWidth * 0.046, 120);
     $n.style.setProperty('--kc-namesize', size + 'px');
@@ -457,7 +465,7 @@ function Pop(onChange) {
     const my = ++token;
     index = i; hero = h; page = 0; fly = null; closing = 0; shown = false; leaving = null; switching = false;
     setText(i);
-    el.classList.remove('kc-p2', 'ready', 'dark', 'kc-out', 'kc-in');
+    el.classList.remove('kc-p2', 'kc-pg2', 'ready', 'dark', 'kc-out', 'kc-in');
     el.classList.add('active');
     this.isOpen = true;
     document.documentElement.classList.add('kc-lock');
@@ -479,7 +487,7 @@ function Pop(onChange) {
     const tplP = loadModel(j);
     page = 0;
     el.classList.add('kc-out');                       // current screen slides off to the left
-    el.classList.remove('kc-p2');
+    el.classList.remove('kc-p2', 'kc-pg2');
     hero && hero.goTo(j);
     unlock(j); onChange && onChange();
     await wait(560);
@@ -501,7 +509,7 @@ function Pop(onChange) {
   this.close = () => {
     if (!this.isOpen || closing) return;
     closing = performance.now();
-    el.classList.remove('ready', 'dark', 'kc-p2', 'open', 'kc-out', 'kc-in');
+    el.classList.remove('ready', 'dark', 'kc-p2', 'kc-pg2', 'open', 'kc-out', 'kc-in');
     switching = false;
     page = 0;
     const back = fromScreen(hero && hero.snapshot());
