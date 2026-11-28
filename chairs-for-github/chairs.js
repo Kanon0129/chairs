@@ -366,7 +366,7 @@ function Pop(onChange) {
     svg.innerHTML = `<polygon points="${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}"/>`;
   })();
   const PAGES = 3, FLY = 950, COLOUR = 1500, DRAIN = 500, LEAVE = 750;
-  const HOME = new THREE.Vector3(0, 0.15, 0);
+  const HOME = new THREE.Vector3(0, 0.3, 0);
   let page = 0, lockUntil = 0, wheelSum = 0, touchY = null;
   let renderer, scene, cam, model = null, dial = makeDial(1), index = 0, token = 0, hero = null;
   let fly = null, settledAt = 0, colourAt = 0, closing = 0, shown = false, leaving = null, switching = false;
@@ -561,7 +561,7 @@ function Pop(onChange) {
         model.position.y = HOME.y + Math.sin((now - settledAt) / 760) * 0.07;   // gentle float once it lands
         // as the colour finishes, the chair swells slightly bigger
         const g = colourAt ? easeIO(Math.min(1, Math.max(0, ((now - colourAt) / COLOUR - 0.55) / 0.45))) : 0;
-        model.scale.setScalar(1 + 0.14 * g);
+        model.scale.setScalar(1 + 0.1 * g);
       }
       if (!down || !down.drag) model.rotation.y += dt * (reduceMotion ? 0.15 : 0.45 + spinBoost) + vel;
 
