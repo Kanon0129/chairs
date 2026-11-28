@@ -103,17 +103,23 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 .kc-pop:not(.kc-p2) .kc-card:first-child, .kc-pop.kc-p2:not(.kc-pg2) .kc-card:last-child, .kc-pop.kc-pg2 .kc-card:first-child { opacity: .55; }
 .kc-pop.kc-p2:not(.kc-pg2) .kc-card:first-child, .kc-pop.kc-pg2 .kc-card:last-child { cursor: default; }
 
-/* "scroll down" under the chair on the first frame */
+/* scroll cue between the chair and the peeking photo: a small label and a line with a dot running down */
 .kc-scrollhint {
-  position: absolute; left: 50%; top: calc(93vh - 26px); transform: translateX(-50%); z-index: 3; pointer-events: none;   /* sits right on top of the peeking photo */
-  font-size: 11px; letter-spacing: .2em; color: #fff; opacity: 0; visibility: hidden;
-  transition: opacity .25s, visibility 0s linear .25s;
+  position: absolute; left: 50%; top: calc(93vh - 62px); transform: translateX(-50%); z-index: 3; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  font-size: 9px; letter-spacing: .3em; color: #fff; opacity: 0; visibility: hidden;
+  transition: opacity .2s, visibility 0s linear .2s;
 }
-.kc-pop.ready:not(.kc-p2) .kc-scrollhint {
-  opacity: .75; visibility: visible; transition: opacity .7s .6s, visibility 0s;
-  animation: kc-hintbob 1.8s ease-in-out 1.4s infinite;
+.kc-scrollhint span { margin-right: -.3em; }
+.kc-scrollhint i { position: relative; width: 1px; height: 30px; background: rgba(255,255,255,.25); overflow: hidden; }
+.kc-scrollhint i::after {
+  content: ""; position: absolute; left: 0; top: -10px; width: 1px; height: 10px; background: #fff;
+  animation: kc-scrolldot 1.6s cubic-bezier(.6,0,.4,1) infinite;
 }
-@keyframes kc-hintbob { 50% { transform: translate(-50%, 4px); } }
+@keyframes kc-scrolldot { to { top: 30px; } }
+.kc-pop.ready:not(.kc-p2) .kc-scrollhint { opacity: .8; visibility: visible; transition: opacity .7s .7s, visibility 0s; }
+/* instant hide (used when sliding to the next chair) */
+.kc-pop.kc-snap *, .kc-pop.kc-snap *::after { transition: none !important; }
 
 /* text: paragraph top-right, big title + discomfort bottom-left */
 /* three lanes that never overlap: left = title, middle = chair/photo (50vw), right = writing */
