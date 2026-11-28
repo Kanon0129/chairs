@@ -621,10 +621,20 @@ function Page(el) {
 
   // the giant title always fills the full width
   const big = el.querySelector('.kc-big');
+  // size the title so the ink of the first and last letters lines up exactly with the
+  // text edges of the columns below (same 20px margin as the paragraphs)
+  const ctx = document.createElement('canvas').getContext('2d');
   const fit = () => {
-    big.style.fontSize = '100px';
-    const w = big.scrollWidth, cw = big.parentElement.clientWidth - 2;
-    if (w) big.style.fontSize = (100 * cw / w * 0.998).toFixed(2) + 'px';   // edge to edge
+    const head = big.parentElement, cs = getComputedStyle(head), bs = getComputedStyle(big);
+    const cw = head.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    ctx.font = `${bs.fontWeight} 100px ${bs.fontFamily}`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = (parseFloat(bs.letterSpacing) / parseFloat(bs.fontSize) * 100 || 0) + 'px';
+    const m = ctx.measureText(big.textContent.toUpperCase());
+    const ink = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+    if (!ink) return;
+    const k = cw / ink;                               // scale so the ink is exactly the column width
+    big.style.fontSize = (100 * k).toFixed(3) + 'px';
+    big.style.marginLeft = (m.actualBoundingBoxLeft * k).toFixed(2) + 'px';
   };
   fit(); addEventListener('resize', fit);
   document.fonts && document.fonts.ready.then(fit);
