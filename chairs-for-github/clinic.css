@@ -1,36 +1,35 @@
-/* therapy clinic (mind place): early-2000s console menus, in the site's yellow / black / white */
+/* therapy chair simulator: early-2000s console menus, in the site's yellow / black / white */
 .kcl {
   --y: #ece93a;
   --head: var(--kc-head, nimbus-sans-narrow-m5f8vv, "Nimbus Sans Narrow", "Arial Narrow", "Helvetica Neue", sans-serif);
   --body: var(--kc-body, ibm-plex-mono-hzqeax, "IBM Plex Mono", ui-monospace, monospace);
   --panel: rgba(14,14,14,.92);
-  position: relative; width: 100%; height: 100vh; overflow: hidden; background: #141414;
+  position: relative; width: 100%; height: 100vh; overflow: hidden; background: var(--y);
   font-family: var(--body); color: #fff; user-select: none; -webkit-user-select: none;
 }
 .kcl * { box-sizing: border-box; }
 .kcl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
 .kcl-canvas:active { cursor: grabbing; }
 
-/* italic "game" headings */
-.kcl-logo i, .kcl-dlg-name, .kcl-over i, .kcl-start span {
-  font-family: var(--head); font-style: italic; font-weight: 700; text-transform: uppercase; letter-spacing: -.01em;
-  text-shadow: 2px 2px 0 #000;
-}
+.kcl-dlg-name, .kcl-over i { font-family: var(--head); font-style: italic; font-weight: 700; text-transform: uppercase; letter-spacing: -.01em; text-shadow: 2px 2px 0 #000; }
 
-/* start screen */
-.kcl-start { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 16px;
-  padding-bottom: 9vh; cursor: pointer; transition: opacity .6s, visibility 0s .6s; }
+/* start screen: the building seen from above, with the title running down the side (like a floor-plan drawing) */
+.kcl-start { position: absolute; inset: 0; z-index: 5; cursor: pointer; color: #111; transition: opacity .6s, visibility 0s .6s; }
 .kcl-started .kcl-start { opacity: 0; visibility: hidden; pointer-events: none; }
-.kcl-logo { display: flex; flex-direction: column; align-items: center; }
-.kcl-logo i { font-size: clamp(48px, 8vw, 116px); line-height: .85; color: var(--y); }
-.kcl-logo b { font-weight: 400; font-size: 12px; letter-spacing: .5em; margin-right: -.5em; text-transform: uppercase; margin-top: 10px; }
-.kcl-start span { font-size: 20px; color: #fff; animation: kcl-blink 1.2s steps(2) infinite; }
+.kcl-title { position: absolute; right: 7vw; top: 8vh; margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .3em; writing-mode: vertical-rl;
+  font-family: var(--head); font-weight: 400; font-style: normal; font-size: min(8vh, 7.5vw); line-height: 1; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.kcl-title span:last-child { margin-top: 1.5em; }
+.kcl-meta { position: absolute; margin: 0; font-family: var(--head); font-size: clamp(14px, 1.5vw, 19px); line-height: 1.45; letter-spacing: .02em; }
+.kcl-meta-top { left: 4vw; top: 5vh; }
+.kcl-meta-bottom { right: 7vw; bottom: 6vh; text-align: right; }
+.kcl-enter { position: absolute; left: 4vw; bottom: 6vh; font-family: var(--head); font-style: italic; font-weight: 700; font-size: 22px; text-transform: uppercase; animation: kcl-blink 1.2s steps(2) infinite; }
 
 /* player + clock (top left) */
 .kcl-hud { position: absolute; left: 20px; top: 20px; z-index: 4; display: flex; align-items: center; gap: 14px; padding: 8px 16px;
   background: var(--panel); border: 1.5px solid var(--y); font-size: 13px; text-transform: uppercase; letter-spacing: .1em;
   opacity: 0; transition: opacity .6s .8s; pointer-events: none; }
 .kcl-started .kcl-hud { opacity: 1; }
+.kcl-where { opacity: .7; }
 .kcl-you::before { content: "■"; color: var(--y); margin-right: 8px; }
 .kcl-clock { font-family: var(--head); font-size: 20px; letter-spacing: 0; }
 
@@ -67,33 +66,39 @@
 .kcl-over i { display: block; font-size: clamp(56px, 10vw, 140px); line-height: .85; color: #c8102e; }
 .kcl-over p { margin: 14px 0 26px; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
 
-/* dialogue panel */
-.kcl-dlg { position: absolute; left: 50%; bottom: 24px; z-index: 4; width: min(600px, calc(100% - 32px)); padding: 16px 20px 14px;
+/* the session panel: right-hand side, a chat log + a box you type in */
+.kcl-dlg { position: absolute; right: 24px; top: 50%; z-index: 4; width: min(390px, calc(100% - 32px)); padding: 14px 18px 12px;
   background: var(--panel); border: 1.5px solid var(--y); box-shadow: 6px 6px 0 rgba(0,0,0,.6);
-  transform: translate(-50%, 20px); opacity: 0; visibility: hidden; transition: opacity .2s, transform .25s, visibility 0s .25s; }
-.kcl-dlg.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .3s, transform .35s; }
-.kcl-dlg-name { display: inline-block; font-size: 20px; color: var(--y); margin-bottom: 6px; }
-.kcl-dlg-text { font-size: 14px; line-height: 1.5; min-height: 1.5em; }
-
-/* the menu (like a "create options" list) */
-.kcl-opts { margin: 12px auto 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px; border: 1.5px solid rgba(236,233,58,.6); background: rgba(0,0,0,.5); }
-.kcl-opt { width: 100%; padding: 6px 10px; border: 0; background: none; cursor: pointer; color: #ddd; text-align: center;
-  font-family: var(--head); font-weight: 700; font-size: 17px; letter-spacing: .02em; text-transform: uppercase; transition: color .1s, background .1s; }
-.kcl-opt:hover { color: #fff; background: rgba(255,255,255,.06); }
-.kcl-opt.on { color: #000; background: var(--y); }
-.kcl-opt.on::before { content: "▸ "; }
-
-/* talk box */
-.kcl-talk input { width: 100%; margin-top: 12px; padding: 10px 14px; border: 1.5px solid #fff; border-radius: 0; outline: none; background: #000; color: #fff; font: inherit; font-size: 14px; }
-.kcl-talk input::placeholder { color: rgba(255,255,255,.45); }
-.kcl-warn { margin-top: 8px; font-size: 11px; letter-spacing: .03em; color: var(--y); }
-.kcl-warn::before { content: "⚠ "; }
-.kcl-warn.shake { animation: kcl-shake .4s; }
-@keyframes kcl-shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
-.kcl-listen { margin-top: 10px; min-height: 1.4em; font-size: 13px; font-style: italic; opacity: .85; }
-.kcl-listen.pop { animation: kcl-pop .5s; }
+  transform: translate(20px, -50%); opacity: 0; visibility: hidden; transition: opacity .2s, transform .25s, visibility 0s .25s; }
+.kcl-dlg.on { opacity: 1; visibility: visible; transform: translate(0, -50%); transition: opacity .3s, transform .35s; }
+.kcl-dlg-head { display: flex; flex-direction: column; gap: 2px; }
+.kcl-dlg-name { font-size: 22px; color: var(--y); }
+.kcl-dlg-room { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; opacity: .6; }
+.kcl-log { margin: 12px 0 0; max-height: 36vh; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; font-size: 14px; line-height: 1.45; scrollbar-width: thin; }
+.kcl-line b { display: block; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--y); margin-bottom: 1px; }
+/* chat lines */
+.kcl-line.kcl-l-you { color: #bdbdbd; padding-left: 14px; border-left: 2px solid #444; }
+.kcl-line.kcl-l-you b { color: #fff; }
+.kcl-line { animation: kcl-pop .3s; }
+.kcl-typing { animation: kcl-blink .8s steps(2) infinite; }
 @keyframes kcl-pop { from { opacity: 0; transform: translateY(6px); } }
-.kcl-done { margin-top: 10px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--y); }
+.kcl-talk input { width: 100%; margin-top: 12px; padding: 10px 14px; border: 1.5px solid #fff; border-radius: 0; outline: none; background: #000; color: #fff; font: inherit; font-size: 14px; }
+.kcl-talk input:focus { border-color: var(--y); }
+.kcl-talk input::placeholder { color: rgba(255,255,255,.45); }
+.kcl kbd { display: inline-grid; place-items: center; min-width: 26px; height: 24px; padding: 0 6px; border-radius: 4px; background: #000; color: var(--y);
+  font-family: var(--body); font-style: normal; font-weight: 700; font-size: 12px; text-transform: uppercase; box-shadow: inset 0 -2px 0 rgba(255,255,255,.15); }
+
+/* "press S to sit" pop-up when you walk into a room */
+.kcl-prompt { position: absolute; left: 50%; bottom: 44px; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 12px;
+  transform: translate(-50%, 16px); opacity: 0; pointer-events: none; transition: opacity .25s, transform .3s; }
+.kcl-prompt.on { opacity: 1; transform: translate(-50%, 0); }
+.kcl-prompt.on .kcl-prompt-btn { pointer-events: auto; }
+.kcl-prompt-line { padding: 8px 14px; background: var(--panel); border: 1.5px solid var(--y); font-size: 14px; }
+.kcl-prompt-line b { color: var(--y); text-transform: uppercase; font-size: 11px; letter-spacing: .14em; margin-right: 10px; }
+.kcl-prompt-btn { display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 12px; border: 0; background: var(--y); color: #000; cursor: pointer;
+  font-family: var(--head); font-style: italic; font-weight: 700; font-size: 21px; text-transform: uppercase; box-shadow: 5px 5px 0 #000; animation: kcl-nudge 1.4s ease-in-out infinite; }
+.kcl-prompt-btn kbd { width: 32px; height: 32px; font-size: 16px; }
+@keyframes kcl-nudge { 50% { transform: translateY(-3px); } }
 
 /* button prompts: "✕ = accept", "○ = back" */
 .kcl-dlg-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 18px; margin-top: 12px; }
@@ -102,13 +107,15 @@
 .kcl-act::before { content: "✕"; flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px;
   color: #000; background: var(--y); }
 .kcl-act.ghost::before { content: "○"; background: #fff; }
+.kcl-standup { font-size: 15px; }
+.kcl-standup kbd { margin-left: 2px; }
 .kcl-act:hover { color: var(--y); }
 .kcl-act:disabled { opacity: .3; cursor: default; }
 .kcl-over .kcl-act { font-size: 24px; }
 
 .kcl-hint { position: absolute; left: 50%; top: 28px; transform: translateX(-50%); z-index: 3; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 1px 3px #000; pointer-events: none; }
-.kcl-loading { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; background: #141414; transition: opacity .8s, visibility 0s .8s;
-  font-family: var(--head); font-style: italic; font-size: 22px; text-transform: uppercase; color: var(--y); }
+.kcl-loading { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; background: var(--y); transition: opacity .8s, visibility 0s .8s;
+  font-family: var(--head); font-style: italic; font-size: 22px; text-transform: uppercase; color: #111; }
 .kcl-loading span { animation: kcl-blink 1s steps(2) infinite; }
 .kcl-ready .kcl-loading { opacity: 0; visibility: hidden; }
 @keyframes kcl-blink { 50% { opacity: .25; } }
@@ -116,8 +123,15 @@
 @media (max-width: 767px) {
   .kcl-hud { left: 10px; top: 10px; }
   .kcl-health { right: 10px; top: 14px; width: 120px; }
-  .kcl-dlg { bottom: 10px; padding: 12px 14px; }
-  .kcl-opt { font-size: 14px; }
+  .kcl-dlg { left: 10px; right: 10px; top: auto; bottom: 10px; width: auto; padding: 12px 14px; transform: translateY(20px); }
+  .kcl-dlg.on { transform: none; }
+  .kcl-log { max-height: 24vh; }
+  .kcl-prompt { bottom: 24px; width: calc(100% - 20px); }
+  .kcl-prompt-btn { font-size: 16px; }
+  .kcl-title { right: 5vw; top: 6vh; font-size: min(6vh, 11vw); }
+  .kcl-meta { font-size: 13px; }
+  .kcl-meta-bottom { bottom: 12vh; }
+  .kcl-enter { font-size: 18px; }
   .kcl-act { font-size: 15px; }
   .kcl-think { top: 14%; font-size: 13px; }
 }
