@@ -366,7 +366,12 @@ function Pop(onChange) {
     if (!renderer) setup();
     index = i; page = 0; readyAt = 0;
     const c = CHAIRS[i];
-    el.querySelector('.kc-name').textContent = c.name;
+    const $n = el.querySelector('.kc-name');
+    $n.textContent = c.name;
+    // shrink the title until its longest word fits the left lane
+    let size = Math.min(innerWidth * 0.046, 120);
+    $n.style.setProperty('--kc-namesize', size + 'px');
+    while (size > 22 && $n.scrollWidth > $n.parentElement.clientWidth + 1) { size -= 2; $n.style.setProperty('--kc-namesize', size + 'px'); }
     el.querySelector('.kc-title-level').innerHTML = levelBar(c.level);
     el.querySelector('.kc-desc').textContent = c.text;
     const img = card.querySelector('img'); img.src = url(c.image); img.alt = c.name;
