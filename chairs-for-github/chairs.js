@@ -614,6 +614,7 @@ const DEFAULT_PAGE = {
   lineupLabel: 'The line-up',
   band: 'Train yourself up for real therapy',
   band2: 'Choose your seat',
+  back: '/its-not-ads',          // where the white corner triangle goes back to
 };
 const PAGE = Object.assign({}, DEFAULT_PAGE, window.KS_PAGE || {});
 
@@ -661,6 +662,21 @@ function Page(el) {
   fit(); addEventListener('resize', fit);
   document.fonts && document.fonts.ready.then(fit);
 
+  // white corner triangle (top right) to go back; shows on arrival, then hides until the mouse goes looking for it
+  if (PAGE.back) {
+    const corner = document.createElement('a');
+    corner.className = 'kc-corner on';
+    corner.href = PAGE.back;
+    corner.setAttribute('aria-label', 'Back');
+    corner.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';
+    document.body.appendChild(corner);
+    let hideT = setTimeout(() => corner.classList.remove('on'), 2600);
+    addEventListener('pointermove', (e) => {
+      const near = innerWidth - e.clientX < 170 && e.clientY < 170;
+      if (near) { clearTimeout(hideT); corner.classList.add('on'); }
+      else if (corner.classList.contains('on')) { clearTimeout(hideT); hideT = setTimeout(() => corner.classList.remove('on'), 500); }
+    });
+  }
   const rows = [...el.querySelectorAll('.kc-lineup button')], now = el.querySelector('.kc-now');
   el.addEventListener('kc-change', (e) => {
     const i = e.detail;
