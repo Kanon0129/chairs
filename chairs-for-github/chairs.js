@@ -607,7 +607,7 @@ const DEFAULT_PAGE = {
   overviewLabel: 'Overview',
   overview: 'Some people know they could use a therapist but put off seeing one because sticking with their old habits feels much easier than opening up, facing what they’ve been avoiding, realising they might have some shit to sort out, and then actually putting in the effort to do something about it.',
   lead2: 'Sounds like you?',
-  kicker: 'Well, my friend, you might need to learn how to *sit with discomfort*.',   // words in *stars* get the black highlight
+  kicker: 'Well, my friend, you might need to *learn how to sit with discomfort*.',   // words in *stars* get the black highlight
   exploreLabel: 'Explore the chairs',
   explore: 'We have plenty of uncomfortable chairs you can choose from. Explore the full line up!',
   lineupLabel: 'The line-up',
