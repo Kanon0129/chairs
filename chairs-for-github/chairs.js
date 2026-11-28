@@ -494,6 +494,8 @@ function Pop(onChange) {
     const tpl = await tplP;
     if (my !== token || closing) { switching = false; return; }
     if (model) scene.remove(model);
+    // the old screen is off to the left now: clear its text so the new one plays in fresh
+    el.classList.remove('ready');
     index = j;
     setText(j);
     place(tpl, { pos: HOME.clone(), scale: 1 }, new THREE.Euler(0, -0.5, 0));
