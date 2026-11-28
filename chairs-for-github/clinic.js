@@ -723,11 +723,13 @@ function Clinic(el) {
   if (sec && window.self === window.top) { sec.before(el); sec.style.display = 'none'; }
   el.classList.add('kcl');
   el.innerHTML = `
-    <canvas class="kcl-canvas"></canvas>
-    <div class="kcl-start">
+    <div class="kcl-home">
       <div class="kcl-titles"><h1 class="kcl-title">Sit with discomfort</h1><p class="kcl-sub-title">Therapy chair simulator</p></div>
       <p class="kcl-meta kcl-meta-bottom">Size: 16 m wide · 30 m deep<br>Rooms: 6 &nbsp;·&nbsp; Comfortable chairs: 0</p>
-      <span class="kcl-enter">drag to look around · click to enter</span>
+    </div>
+    <canvas class="kcl-canvas"></canvas>
+    <div class="kcl-start">
+      <span class="kcl-enter">click to enter</span>
     </div>
     <div class="kcl-hud"><span class="kcl-you">you</span><span class="kcl-where">lobby</span></div>
     <div class="kcl-health"><span></span><i></i></div>
@@ -749,10 +751,10 @@ function Clinic(el) {
     <div class="kcl-hint"></div>
     <div class="kcl-loading"><span>loading…</span></div>`;
   const canvas = el.querySelector('canvas');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); renderer.setClearColor(0x000000, 0);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.autoClear = false;
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(YELLOW);
+  const scene = new THREE.Scene(); scene.background = null;     // home screen: see-through, so the model floats over the title
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
   scene.add(new THREE.HemisphereLight(0xfff6ea, 0xb9a88f, 0.5));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1212,7 +1214,7 @@ function Clinic(el) {
   el._game = { sit: (i) => { if (mode === 'walk') sit(i); }, goTo: (i) => walk(route(i), roomInfo[i].focus), getUp, walkTo: (x, z, lx, lz) => walk([pos.clone().setY(EYE), V(x, EYE, z)], V(lx, 1.3, lz)), talk: () => openReception(), say: (txt) => { if (session) { addLine('you', txt); respond(txt); } }, drain: (hp = 31) => { if (meter) meter.hp = hp; } };   // handy for testing
 
   /* ---- start ---- */
-  const orbit = { yaw: 0.36, pitch: 1.2, dist: 47, vy: 0, drag: null, moved: 0, pinch: 0, idle: 0 };
+  const orbit = { yaw: 0.36, pitch: 1.2, dist: 50, vy: 0, drag: null, moved: 0, pinch: 0, idle: 0 };
   const $start = el.querySelector('.kcl-start'), touches = new Map();
   $start.addEventListener('pointerdown', (e) => { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); orbit.drag = { x: e.clientX, y: e.clientY }; orbit.moved = 0; $start.setPointerCapture(e.pointerId); $start.classList.add('grabbing'); });
   $start.addEventListener('pointermove', (e) => {
@@ -1220,14 +1222,14 @@ function Clinic(el) {
     const prev = touches.get(e.pointerId); touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 2) {                                   // pinch to zoom
       const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (orbit.pinch) orbit.dist = Math.max(14, Math.min(75, orbit.dist * orbit.pinch / d)); orbit.pinch = d; orbit.moved = 99; return;
+      if (orbit.pinch) orbit.dist = Math.max(14, Math.min(85, orbit.dist * orbit.pinch / d)); orbit.pinch = d; orbit.moved = 99; return;
     }
     const dx = e.clientX - orbit.drag.x, dy = e.clientY - orbit.drag.y; orbit.drag = { x: e.clientX, y: e.clientY }; orbit.moved += Math.abs(dx) + Math.abs(dy);
     orbit.yaw -= dx * 0.006; orbit.vy = -dx * 0.006; orbit.pitch = Math.max(0.35, Math.min(1.5, orbit.pitch + dy * 0.004)); orbit.idle = 0;
   });
   const endDrag = (e) => { touches.delete(e.pointerId); if (touches.size < 2) orbit.pinch = 0; $start.classList.remove('grabbing'); const click = orbit.moved < 6; orbit.drag = null; if (click && e.type === 'pointerup') enter(); };
   $start.addEventListener('pointerup', endDrag); $start.addEventListener('pointercancel', endDrag);
-  $start.addEventListener('wheel', (e) => { if (mode !== 'intro') return; e.preventDefault(); orbit.dist = Math.max(14, Math.min(75, orbit.dist * (1 + e.deltaY * 0.001))); orbit.idle = 0; }, { passive: false });
+  $start.addEventListener('wheel', (e) => { if (mode !== 'intro') return; e.preventDefault(); orbit.dist = Math.max(14, Math.min(85, orbit.dist * (1 + e.deltaY * 0.001))); orbit.idle = 0; }, { passive: false });
   function enter() {
     if (mode !== 'intro') return;
     el.classList.add('kcl-started'); ceilings.forEach((c) => { c.visible = true; });
@@ -1280,7 +1282,7 @@ function Clinic(el) {
   const resize = () => {
     const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
     cam.aspect = vmCam.aspect = w / h; baseFov = w / h < 1 ? 72 : 60; if (mode !== 'replay') cam.fov = baseFov; vmCam.fov = baseFov;
-    if (mode === 'intro') cam.setViewOffset(w, h * 1.3, 0, 0, w, h); else cam.clearViewOffset();   // home: the building sits a little lower, under the title
+    cam.clearViewOffset();
     cam.updateProjectionMatrix(); vmCam.updateProjectionMatrix();
     // the title always fits the width, whatever font loads
     const $t = el.querySelector('.kcl-title'); $t.style.fontSize = ''; const fs = parseFloat(getComputedStyle($t).fontSize);
@@ -1389,7 +1391,7 @@ function Clinic(el) {
     if (sr >= 0 && sr !== sunRoom) { sunRoom = sr; const q = roomInfo[sr]; sun.position.set(q.side * (OUT - 0.2), 2.3, q.zc + 0.5); sun.target.position.set(q.cx - q.side * 0.6, 0, q.zc - 0.6); sun.target.updateMatrixWorld(); }
     vmPass.enabled = mode !== 'intro' && mode !== 'replay' && mode !== 'down';
     bloom.enabled = grade.enabled = mode !== 'intro'; grade.uniforms.uTime.value = t % 10;
-    composer.render();
+    if (mode === 'intro') { renderer.setRenderTarget(null); renderer.clear(); renderer.render(scene, cam); } else composer.render();
     requestAnimationFrame(loop);
   })(last);
 }
