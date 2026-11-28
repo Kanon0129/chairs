@@ -1,0 +1,79 @@
+/* Mindplace Clinic walkthrough */
+.kcl {
+  --kcl-yellow: #ece93a;
+  --kcl-head: var(--kc-head, nimbus-sans-narrow-m5f8vv, "Nimbus Sans Narrow", "Arial Narrow", "Helvetica Neue", sans-serif);
+  --kcl-body: var(--kc-body, ibm-plex-mono-hzqeax, "IBM Plex Mono", ui-monospace, monospace);
+  position: relative; width: 100%; height: 100vh; overflow: hidden; background: var(--kcl-yellow);
+  font-family: var(--kcl-body); text-transform: uppercase; color: #000; user-select: none; -webkit-user-select: none;
+}
+.kcl * { box-sizing: border-box; }
+.kcl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.kcl-canvas:active { cursor: grabbing; }
+
+/* top bar */
+.kcl-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: baseline;
+  padding: 18px 24px; pointer-events: none; border-bottom: 1.5px dotted rgba(0,0,0,.55); background: linear-gradient(rgba(236,233,58,.85), rgba(236,233,58,0)); }
+.kcl-brand { font-family: var(--kcl-head); font-weight: 700; font-size: clamp(26px, 3.2vw, 48px); line-height: .9; letter-spacing: -.02em; }
+.kcl-where { font-size: 11px; letter-spacing: .2em; }
+.kcl-pov .kcl-top { background: linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,0)); color: #fff; border-color: rgba(255,255,255,.5); }
+
+/* room labels on the floor plan */
+.kcl-labels { position: absolute; inset: 0; pointer-events: none; }
+.kcl-label {
+  position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer;
+  display: inline-flex; gap: 8px; align-items: center; white-space: nowrap;
+  background: #fff; color: #000; border: 1.5px solid #000; padding: 6px 10px;
+  font: inherit; font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+  box-shadow: 3px 3px 0 #000; transition: opacity .4s, box-shadow .15s, background .15s;
+}
+.kcl-label span { opacity: .55; }
+.kcl-label em { font-style: normal; }
+.kcl-label:hover { background: #000; color: var(--kcl-yellow); box-shadow: 1px 1px 0 #000; }
+.kcl:not(.kcl-isplan) .kcl-label { opacity: 0; pointer-events: none; }
+
+/* room card (bottom left) */
+.kcl-card {
+  position: absolute; left: 24px; bottom: 90px; width: min(380px, calc(100% - 48px)); padding: 16px 18px;
+  background: rgba(255,255,255,.94); border: 1.5px solid #000; box-shadow: 5px 5px 0 #000;
+  opacity: 0; transform: translateY(16px); pointer-events: none; transition: opacity .25s, transform .25s;
+}
+.kcl-card.on { opacity: 1; transform: none; transition: opacity .6s .15s, transform .8s cubic-bezier(.2,.8,.2,1) .15s; }
+.kcl-num { font-size: 10px; letter-spacing: .2em; opacity: .6; }
+.kcl-name { margin: 6px 0 10px !important; font-family: var(--kcl-head) !important; font-weight: 700 !important; font-size: 28px !important; line-height: .95 !important; letter-spacing: -.02em !important; color: #000 !important; text-transform: uppercase !important; }
+.kcl-level { display: flex; align-items: center; gap: 10px; font-size: 10px; letter-spacing: .12em; }
+.kcl-level i { position: relative; width: 120px; height: 10px; border: 1.5px solid #000; }
+.kcl-level b { position: absolute; left: 0; top: 0; bottom: 0; background: #000; transition: width 1s cubic-bezier(.2,.8,.2,1) .5s; }
+.kcl-card:not(.on) .kcl-level b { width: 0 !important; }
+.kcl-level em { font-style: normal; font-weight: 700; }
+.kcl-text { margin: 10px 0 0 !important; font-size: 11.5px !important; line-height: 1.5 !important; text-transform: uppercase; color: #000 !important; }
+
+/* buttons (bottom) */
+.kcl-nav { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; gap: 8px; }
+.kcl-btn {
+  background: #fff; color: #000; border: 1.5px solid #000; padding: 10px 16px; cursor: pointer;
+  font: inherit; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; box-shadow: 3px 3px 0 #000;
+  transition: background .15s, color .15s, transform .1s, box-shadow .1s;
+}
+.kcl-btn:hover { background: #000; color: var(--kcl-yellow); }
+.kcl-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #000; }
+.kcl-isplan .kcl-plan, .kcl-isplan .kcl-prev, .kcl-isplan .kcl-next { display: none; }
+.kcl-pov .kcl-tour { display: none; }
+
+.kcl-hint { position: absolute; left: 50%; transform: translateX(-50%); top: 74px; font-size: 10px; letter-spacing: .16em; color: #fff; opacity: 0; transition: opacity .5s; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.kcl-pov:not(.kcl-looked) .kcl-hint { opacity: .9; }
+
+.kcl-loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--kcl-yellow); transition: opacity .8s, visibility 0s .8s; font-size: 11px; letter-spacing: .24em; }
+.kcl-loading span { animation: kcl-blink 1s steps(2) infinite; }
+@keyframes kcl-blink { 50% { opacity: .2; } }
+.kcl-ready .kcl-loading { opacity: 0; visibility: hidden; }
+
+@media (max-width: 767px) {
+  .kcl-top { padding: 12px 14px; }
+  .kcl-card { left: 12px; right: 12px; width: auto; bottom: 78px; padding: 12px 14px; }
+  .kcl-name { font-size: 22px !important; }
+  .kcl-text { display: none; }
+  .kcl-hint { display: none; }
+  .kcl-btn { padding: 10px 12px; }
+  .kcl-label em { display: none; }
+  .kcl-label span { opacity: 1; font-weight: 700; }
+}
