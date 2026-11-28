@@ -193,6 +193,7 @@ function Hero(el, pop) {
       <div class="kc-shadow"></div>
       <canvas class="kc-canvas" aria-label="3D chair, click to explore"></canvas>
       <div class="kc-veil"></div>
+      <div class="kc-cta">Click to preview</div>
       <button class="kc-arrow kc-prev" aria-label="Previous chair"><svg viewBox="0 0 24 48"><polyline points="18,4 6,24 18,44"/></svg></button>
       <button class="kc-arrow kc-next" aria-label="Next chair"><svg viewBox="0 0 24 48"><polyline points="6,4 18,24 6,44"/></svg></button>
       <div class="kc-loading">Loading</div>
