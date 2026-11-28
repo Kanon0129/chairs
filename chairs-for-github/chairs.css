@@ -32,36 +32,13 @@
 .kc-loading.on { opacity: .8; animation: kc-blink 1s steps(2) infinite; }
 @keyframes kc-blink { 50% { opacity: .2; } }
 
-/* shelf label under the chair, like a price tag in a catalogue */
-.kc-shelf {
-  justify-self: center; align-self: end; margin: 0 auto clamp(10px, 2vh, 22px); width: min(300px, 80%);
-  display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 0; cursor: pointer; text-align: left;
-  background: #fff; color: var(--kc-ink); border: 1.5px solid var(--kc-ink); border-radius: 0;
-  font-family: var(--kc-body, ibm-plex-mono-hzqeax, "IBM Plex Mono", monospace); text-transform: uppercase;
-  box-shadow: 4px 4px 0 var(--kc-ink); transition: transform .15s, box-shadow .15s;
+/* name + "click to preview" under the chair */
+.kc-inv {
+  font-family: var(--kc-body, inherit); display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 6px 12px clamp(12px, 2.2vh, 20px); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; text-align: center;
 }
-.kc-shelf:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--kc-ink); }
-.kc-shelf:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 var(--kc-ink); }
-.kc-shelf-top { display: flex; justify-content: space-between; font-size: 9px; letter-spacing: .14em; border-bottom: 1px dotted var(--kc-ink); padding-bottom: 6px; }
-.kc-shelf-name {
-  font-family: var(--kc-head, nimbus-sans-narrow-m5f8vv, "Nimbus Sans Narrow", "Arial Narrow", sans-serif);
-  font-weight: 700; font-size: 22px; line-height: .95; letter-spacing: -.02em; min-height: 1.9em; display: flex; align-items: flex-end;
-}
-.kc-shelf-row { display: flex; align-items: flex-end; gap: 10px; }
-.kc-shelf-price {
-  font-family: var(--kc-head, nimbus-sans-narrow-m5f8vv, "Nimbus Sans Narrow", "Arial Narrow", sans-serif);
-  font-weight: 700; font-size: 46px; line-height: .8; letter-spacing: -.03em;
-}
-.kc-shelf-price small { font-size: 18px; letter-spacing: 0; margin-left: 1px; }
-.kc-shelf-unit { font-size: 9px; letter-spacing: .14em; line-height: 1.3; padding-bottom: 2px; }
-.kc-shelf-cta {
-  margin: 4px -12px 0; padding: 8px 12px; background: var(--kc-ink); color: #fff;
-  font-size: 10px; letter-spacing: .16em; display: flex; justify-content: space-between;
-}
-.kc-shelf-cta span { transition: transform .2s; }
-.kc-shelf:hover .kc-shelf-cta span { transform: translateX(4px); }
-.kc-swap-in .kc-shelf-name, .kc-swap-in .kc-shelf-price { animation: kc-tagin .45s cubic-bezier(.2,.8,.2,1) both; }
-@keyframes kc-tagin { from { opacity: 0; transform: translateY(6px); } }
+.kc-inv-name { min-height: 1.3em; }
+.kc-hint { font-size: 10px; opacity: .6; animation: kc-blink 1.6s steps(2) infinite; }
 
 /* ---------- 2. pop-up: full-bleed black universe ---------- */
 html.kc-lock, html.kc-lock body { overflow: hidden !important; }
@@ -168,10 +145,10 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 /* the overview: header font, bigger than the rest, with the last line highlighted */
 .kc-lead {
   margin: 0 !important; color: var(--kc-ink) !important; text-transform: uppercase !important;
-  font-family: "Cormorant Garamond", "Cormorant", Garamond, "Times New Roman", serif !important; font-weight: 500 !important;
-  font-size: clamp(18px, min(2.25vw, 3.1vh), 42px) !important; line-height: 1.08 !important; letter-spacing: 0 !important;
+  font-family: var(--kc-headfont) !important; font-weight: 700 !important;
+  font-size: clamp(18px, min(2.05vw, 2.9vh), 38px) !important; line-height: 1.12 !important; letter-spacing: -.02em !important;
 }
-.kc-lead mark { font-weight: 600; background: var(--kc-ink); color: var(--kc-yellow); padding: .1em .25em; box-decoration-break: clone; -webkit-box-decoration-break: clone; font-weight: 700; }
+.kc-lead mark { background: var(--kc-ink); color: var(--kc-yellow); padding: .1em .25em; box-decoration-break: clone; -webkit-box-decoration-break: clone; font-weight: 700; }
 
 /* giant title band */
 .kc-head { flex: none; border-bottom: var(--kc-line); padding: clamp(12px, 2.4vh, 30px) 12px clamp(8px, 1.6vh, 20px); overflow: hidden; display: flex; align-items: center; }
