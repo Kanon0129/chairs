@@ -188,13 +188,13 @@ function Hero(el, pop) {
     <div class="kc-view">
       <div class="kc-shadow"></div>
       <canvas class="kc-canvas" aria-label="3D chair, click to explore"></canvas>
+      <div class="kc-veil"><span>Click to preview</span></div>
       <button class="kc-arrow kc-prev" aria-label="Previous chair"><svg viewBox="0 0 24 48"><polyline points="18,4 6,24 18,44"/></svg></button>
       <button class="kc-arrow kc-next" aria-label="Next chair"><svg viewBox="0 0 24 48"><polyline points="6,4 18,24 6,44"/></svg></button>
       <div class="kc-loading">Loading</div>
     </div>
     <div class="kc-inv">
       <div class="kc-inv-name"></div>
-      <div class="kc-hint">Click to preview</div>
     </div>`;
   const fb = el.closest('.fe-block');
   if (fb) { const fit = () => { el.style.height = fb.clientHeight + 'px'; }; fit(); new ResizeObserver(fit).observe(fb); }
@@ -588,7 +588,8 @@ function Pop(onChange) {
 const DEFAULT_PAGE = {
   title: 'Sit with discomfort',
   overviewLabel: 'Overview',
-  overview: 'Some people know they could use a therapist but put off seeing one because sticking with their old habits feels much easier than opening up, facing what they’ve been avoiding, realising they might have some shit to sort out, and then actually putting in the effort to do something about it. Sounds like you?',
+  overview: 'Some people know they could use a therapist but put off seeing one because sticking with their old habits feels much easier than opening up, facing what they’ve been avoiding, realising they might have some shit to sort out, and then actually putting in the effort to do something about it.',
+  lead2: 'Sounds like you?',
   kicker: 'Well, my friend, you might need to learn how to sit with discomfort.',
   exploreLabel: 'Explore the chairs',
   explore: 'We have plenty of uncomfortable chairs you can choose from. Explore the full line up!',
@@ -609,7 +610,8 @@ function Page(el) {
     <div class="kc-grid">
       <div class="kc-col kc-col-l">
         <section class="kc-cell kc-overview">
-          <p class="kc-lead">${esc(PAGE.overview)} <mark>${esc(PAGE.kicker)}</mark></p></section>
+          <p class="kc-lead">${esc(PAGE.overview)}</p>
+          <p class="kc-lead kc-lead2">${esc(PAGE.lead2)} <mark>${esc(PAGE.kicker)}</mark></p></section>
       </div>
       <div class="kc-col kc-col-m"><div class="ks-chairs"></div></div>
       <div class="kc-col kc-col-r">
