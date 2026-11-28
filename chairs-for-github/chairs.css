@@ -320,17 +320,18 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 .kc-lift .kc-cta { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .kc-cta { animation: none; } }
 
-/* white corner triangle, top left: back to "it's not ads" */
+/* white corner triangle, top left: back to "it's not ads".
+   It only ever slides along the diagonal, so its two sides stay flush with the screen edges. */
 .kc-corner {
-  position: fixed; top: 0; left: 0; z-index: 9000; width: 120px; height: 120px;
+  position: fixed; top: 0; left: 0; z-index: 9000; width: 78px; height: 78px;
   background: #fff; clip-path: polygon(0 0, 100% 0, 0 100%); color: #000;
-  transform: translate(-70%, -70%); transition: transform .45s cubic-bezier(.3,1.4,.5,1);
+  transform: translate(-100%, -100%); transition: transform .35s cubic-bezier(.25,.8,.3,1);
 }
 .kc-corner.on { transform: none; }
 .kc-corner svg {
-  position: absolute; left: 16px; top: 16px; width: 30px; height: 30px;
-  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  position: absolute; left: 13px; top: 13px; width: 18px; height: 18px;   /* centred in the triangle */
+  fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
   transition: transform .2s;
 }
-.kc-corner:hover svg { transform: translate(-3px, -3px); }
-@media (hover: none) { .kc-corner { transform: none; width: 84px; height: 84px; } .kc-corner svg { left: 10px; top: 10px; width: 24px; height: 24px; } }
+.kc-corner:hover svg { transform: translate(-2px, -2px); }
+@media (hover: none) { .kc-corner { transform: none; width: 64px; height: 64px; } .kc-corner svg { left: 10px; top: 10px; width: 15px; height: 15px; } }
