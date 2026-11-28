@@ -336,26 +336,30 @@ function Pop(onChange) {
     </div>
     <button class="kc-next-link"><svg class="kc-bubble" aria-hidden="true"></svg>
       <span class="kc-next-a">Not the chair for the occasion?</span>
-      <span class="kc-next-b">Check out the next one <i>→</i></span></button>`;
+      <span class="kc-next-b">Check out<br>the next one <i>→</i></span></button>`;
   document.body.appendChild(el);
   const canvas = el.querySelector('canvas'), card = el.querySelector('.kc-card');
   el.addEventListener('scroll', () => { el.scrollTop = 0; el.scrollLeft = 0; });   // never let the layer itself scroll
-  // the jagged speech bubble behind the "next one" button
+  // the spiky speech bubble behind the "next one" button, with a lightning-bolt tail off the bottom right
   (function bubble() {
-    const svg = el.querySelector('.kc-bubble'), W = 280, H = 84, A = 6;
+    const svg = el.querySelector('.kc-bubble');
+    const cx = 150, cy = 66, rx = 118, ry = 54, SPIKES = 26;
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const at = (t, r) => [cx + (rx + r) * Math.cos(t), cy + (ry + r * 0.75) * Math.sin(t)];
+    const T1 = 0.62, T2 = 1.05;                       // where the tail leaves the bubble
     const pts = [];
-    const edge = (x1, y1, x2, y2, nx, ny) => {
-      const n = Math.max(2, Math.round(Math.hypot(x2 - x1, y2 - y1) / 15));
-      for (let k = 0; k < n; k++) {
-        const t = k / n, o = k % 2 ? A : -A * 0.4;
-        pts.push([x1 + (x2 - x1) * t + nx * o, y1 + (y2 - y1) * t + ny * o]);
+    for (let k = 0; k < SPIKES * 2; k++) {
+      const t = (k / (SPIKES * 2)) * Math.PI * 2;
+      if (t > T1 && t < T2) continue;
+      pts.push(at(t, k % 2 ? 14 + rnd() * 10 : 0));
+      if (t <= T1 && ((k + 1) / (SPIKES * 2)) * Math.PI * 2 > T1) {
+        // lightning bolt: down, jog left, out to the tip, back up with the same zig
+        const by = cy + ry;
+        pts.push(at(T1, 0), [cx + 104, by + 8], [cx + 90, by + 12], [cx + 140, by + 52],
+                 [cx + 76, by + 18], [cx + 88, by + 14], at(T2, 0));
       }
-    };
-    edge(0, 0, W, 0, 0, -1); edge(W, 0, W, H, 1, 0);
-    edge(W, H, 70, H, 0, 1); pts.push([62, H + 6], [34, H + 30], [44, H + 4]);   // the tail
-    edge(40, H, 0, H, 0, 1); edge(0, H, 0, 0, -1, 0);
-    svg.setAttribute('viewBox', `-12 -12 ${W + 24} ${H + 48}`);
-    svg.setAttribute('preserveAspectRatio', 'none');
+    }
+    svg.setAttribute('viewBox', '0 0 300 190');
     svg.innerHTML = `<polygon points="${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}"/>`;
   })();
   const PAGES = 2, FLY = 950, COLOUR = 2400, DRAIN = 500, LEAVE = 750;
