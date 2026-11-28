@@ -197,7 +197,10 @@ function Hero(el, pop) {
   const pivots = {};
   const pivot = (i) => loadModel(i).then((tpl) => pivots[i] || (pivots[i] = new THREE.Group().add(WHITE_IN_CAROUSEL ? whiteClone(tpl) : tpl.clone())));
 
-  this.label = () => { $name.textContent = CHAIRS[index].name; };
+  this.label = () => {
+    $name.textContent = CHAIRS[index].name;
+    el.dispatchEvent(new CustomEvent('kc-change', { detail: index, bubbles: true }));
+  };
 
   async function show(i, dir = 1) {
     if (busy || (cur && i === index)) return;
@@ -226,6 +229,7 @@ function Hero(el, pop) {
     loadModel((i + 1) % N); loadModel((i + N - 1) % N);
   }
   const go = (d) => show((index + d + N) % N, d);
+  this.goTo = (i) => show(i, i > index ? 1 : -1);
   el.querySelector('.kc-prev').addEventListener('click', () => go(-1));
   el.querySelector('.kc-next').addEventListener('click', () => go(1));
   el.tabIndex = 0;
@@ -440,6 +444,65 @@ function Pop(onChange) {
   };
 }
 
+/* =================================================================
+   3. THE PAGE: dotted-grid layout around the viewer
+   EDIT HERE: the page text.
+================================================================= */
+const DEFAULT_PAGE = {
+  title: 'Sit with discomfort',
+  overviewLabel: 'Overview',
+  overview: 'Do you know you could use a therapist but keep putting it off because sticking with your old habits feels easier than ripping your heart open, facing the things you’ve been avoiding, realising you might have some shit to sort out and then being forced to actually do something about it?',
+  kicker: 'Well, you, my friend, might need to learn how to sit with discomfort.',
+  exploreLabel: 'Explore the chairs',
+  explore: 'We have plenty of uncomfortable chairs you can choose from. Explore the full line up!',
+  lineupLabel: 'The line-up',
+  band: 'Train yourself up for real therapy',
+};
+const PAGE = Object.assign({}, DEFAULT_PAGE, window.KS_PAGE || {});
+
+const digits = (str) => [...String(str)].map((d) => `<i>${esc(d)}</i>`).join('');
+function Page(el) {
+  // on the live site, step out of the Squarespace grid so the layout can go edge to edge
+  const sec = el.closest('section.page-section');
+  if (sec && window.self === window.top) { sec.before(el); sec.style.display = 'none'; }
+  el.classList.add('kc-page');
+  el.innerHTML = `
+    <header class="kc-cell kc-head"><h1 class="kc-big">${esc(PAGE.title)}</h1></header>
+    <div class="kc-grid">
+      <div class="kc-col kc-col-l">
+        <section class="kc-cell"><div class="kc-label">${esc(PAGE.overviewLabel)}</div><p class="kc-p">${esc(PAGE.overview)}</p></section>
+        <section class="kc-cell"><p class="kc-p kc-kicker"><mark>${esc(PAGE.kicker)}</mark></p></section>
+        <section class="kc-cell kc-counter"><div class="kc-label">Chairs in the line-up</div><div class="kc-digits">${digits(pad(N))}</div></section>
+      </div>
+      <div class="kc-col kc-col-m"><div class="ks-chairs"></div></div>
+      <div class="kc-col kc-col-r">
+        <section class="kc-cell"><div class="kc-label">${esc(PAGE.exploreLabel)}</div><p class="kc-p">${esc(PAGE.explore)}</p></section>
+        <section class="kc-cell kc-lineup"><div class="kc-label">${esc(PAGE.lineupLabel)}</div>
+          <ol>${CHAIRS.map((c, i) => `<li><button data-i="${i}"><span class="kc-ln">${pad(i + 1)}</span><span class="kc-lname">${esc(c.name)}</span><span class="kc-ldots"></span><span class="kc-llvl">${c.level}/10</span></button></li>`).join('')}</ol></section>
+        <section class="kc-cell kc-counter"><div class="kc-label">Discomfort level</div><div class="kc-digits kc-now"></div><span class="kc-of">/ 10</span></section>
+      </div>
+    </div>
+    <footer class="kc-cell kc-band"><div class="kc-band-in">${Array(8).fill(`<span>${esc(PAGE.band)}</span><span>✳</span><span>${esc(PAGE.title)}</span><span>✳</span>`).join('')}</div></footer>`;
+
+  // the giant title always fills the full width
+  const big = el.querySelector('.kc-big');
+  const fit = () => {
+    big.style.fontSize = '100px';
+    const w = big.scrollWidth, cw = big.parentElement.clientWidth - 2;
+    if (w) big.style.fontSize = Math.floor(100 * cw / w * 0.995) + 'px';
+  };
+  fit(); addEventListener('resize', fit);
+  document.fonts && document.fonts.ready.then(fit);
+
+  const rows = [...el.querySelectorAll('.kc-lineup button')], now = el.querySelector('.kc-now');
+  el.addEventListener('kc-change', (e) => {
+    const i = e.detail;
+    rows.forEach((r, j) => r.classList.toggle('on', j === i));
+    now.innerHTML = digits(pad(CHAIRS[i].level));
+  });
+  this.bind = (hero) => rows.forEach((r) => r.addEventListener('click', () => hero.goTo(+r.dataset.i)));
+}
+
 /* ---------- start ---------- */
 // borrow the site's own heading + paragraph fonts
 function siteFonts() {
@@ -451,11 +514,13 @@ function siteFonts() {
 }
 function start() {
   siteFonts();
+  const pages = [...document.querySelectorAll('.ks-chairs-page')].map((p) => ({ p, page: new Page(p) }));
   const heroes = document.querySelectorAll('.ks-chairs');
   if (!heroes.length) return;
   let hs = [];
   const pop = new Pop(() => hs.forEach((h) => h.label()));
   hs = [...heroes].map((h) => new Hero(h, pop));
+  pages.forEach(({ p, page }) => { const h = hs[[...heroes].findIndex((x) => p.contains(x))]; if (h) page.bind(h); });
   const loop = (now) => { runTweens(now); hs.forEach((h) => h.frame(now)); pop.frame(now); requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
 }
