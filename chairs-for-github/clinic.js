@@ -55,7 +55,7 @@ const CHAIR_TALK = {
 const FLAVOUR = {
   folding: ['You keep shifting around.', 'Do you want a cushion? …We don’t have cushions.'],
   beach: ['Are you still stuck?', 'You’ve sunk a bit lower.'],
-  cafe: ['*crosses legs on the stool*', 'You’re very high up.'],
+  cafe: ['You’re very high up.', 'Comfortable?'],
   spiky: ['You’re looking a bit pale.', 'You’re bleeding on the carpet.'],
   wooden: ['Do you want to try the chair again?', 'Comfortable down there?'],
   cuck: [],
@@ -63,15 +63,15 @@ const FLAVOUR = {
 // how long you last in each chair, and what happens when you don't get up in time
 // secs = until you give out · alert = the flashing words · end = what the replay shows · lines = the therapist during the replay
 const ENDURE = {
-  folding: { secs: 24, label: 'butt', alert: ['butt hurts', 'stand up'], out: 'nope. NOPE.', end: 'roll', lines: ['*writes something down*', 'Same time next week.'], over: ['session over', 'your butt gave out.'] },
+  folding: { secs: 24, label: 'butt', alert: ['butt hurts', 'stand up'], out: 'nope. NOPE.', end: 'roll', lines: ['Hm.', 'Same time next week.'], over: ['session over', 'your butt gave out.'] },
   wooden:  { secs: 18, label: 'comfort', alert: ['can’t get comfy', 'stand up'], end: 'art', lines: ['It’s not a chair.', 'It’s a piece.', 'Please don’t sit on it.'], over: ['now showing', 'the chair has been promoted to art.'] },
-  beach:   { secs: 22, label: 'circulation', alert: ['limbs stuck', 'wriggle out'], end: 'stuck', lines: ['Do you need a hand?', '*doesn’t get up*'], over: ['session over', 'you became one with the beach chair.'] },
+  beach:   { secs: 22, label: 'circulation', alert: ['limbs stuck', 'wriggle out'], end: 'stuck', lines: ['Do you need a hand?', 'Anyway.'], over: ['session over', 'you became one with the beach chair.'] },
   spiky:   { secs: 15, label: 'health', alert: ['bleeding', 'stand up'], out: 'i need… air…', end: 'bleed', lines: ['…', 'I’ll get a towel. We don’t have towels.'], over: ['session over', 'you sat with a little too much discomfort.'] },
-  cafe:    { secs: 22, label: 'dignity', alert: ['on a table', 'get down'], out: 'i need to get down.', end: 'roll', lines: ['You could’ve had the stool.', '*crosses legs*'], over: ['session over', 'you fell off the table.'] },
+  cafe:    { secs: 22, label: 'dignity', alert: ['on a table', 'get down'], out: 'i need to get down.', end: 'roll', lines: ['You could’ve had the stool.', 'Mm.'], over: ['session over', 'you fell off the table.'] },
   cuck:    { secs: 20, label: 'composure', alert: ['too awkward', 'leave'], out: 'i can’t do this.', end: 'curl', lines: ['…', '…'], over: ['session over', 'you couldn’t take the silence.'] },
 };
 // the cuck-room therapist never answers
-const AWKWARD = ['…', '*stares*', '…', '*doesn’t blink*', '…', '*the clock ticks*', '…', '*keeps staring*'];
+const AWKWARD = ['…'];
 // how they answer what you type: first rule that matches wins. {1} = your words turned around, {w} = the word that matched
 const RULES = [
   [/^(?:hi|hello|hey|yo|hiya)\b[\s!.,]*(?:there)?[\s!.]*$/, ['Hi. What’s on your mind?', 'Hello. So, what brings you in?']],
@@ -98,7 +98,7 @@ const RULES = [
   [/\b(fine|ok|okay|good|nothing|idk|dunno)\b/, ['“{w}.” Okay. We’ll come back to that.', 'Mm. That’s what people say when it isn’t.', 'Take your time.']],
   [/\?\s*$/, ['What do you think?', 'Why do you ask?', 'I’m more interested in what you think.']],
 ];
-const FALLBACK = ['Mm-hm. Go on.', 'And how did that make you feel?', 'Say more about that.', '*writes something down* …Continue.', 'Interesting. Why do you think that is?', 'Right.', 'How long has that been going on?', 'And what do you want to do about it?'];
+const FALLBACK = ['Mm-hm. Go on.', 'And how did that make you feel?', 'Say more about that.', 'Continue.', 'Interesting. Why do you think that is?', 'Right.', 'How long has that been going on?', 'And what do you want to do about it?'];
 // if someone types something that sounds like real crisis, drop the bit (every therapist, even the silent one)
 const CRISIS = /\b(kill(?:ing)? myself|suicid\w*|want to die|wanna die|end it all|end my life|self[- ]?harm\w*|hurt(?:ing)? myself|don'?t want to (?:be here|live|exist))\b/;
 const CRISIS_LINE = 'Stepping out of the bit for a second. If you really feel like this, please talk to a real person today. UK: Samaritans, 116 123. US: call or text 988. Anywhere else: your local emergency number. You matter more than this chair.';
@@ -864,9 +864,10 @@ function Clinic(el) {
   }
   const hidePrompt = () => { $prompt.classList.remove('on'); recepPrompt = false; };
   let recepPrompt = false, recepDist = 99, recepStare = 0;
-  const RECEP = ['The receptionist stares at you.', 'The receptionist looks you up and down.', 'The receptionist sighs. Loudly.', 'The receptionist goes back to typing.', 'The receptionist raises one eyebrow.', 'The receptionist does not respond.', 'The receptionist points at the sign without looking up.', 'The receptionist takes a very slow sip of her coffee.', 'The receptionist keeps staring.'];
+  const RECEP_ACTS = ['stare', 'sigh', 'turn', 'point', 'stare', 'sigh'];   // what she does instead of answering
+  let recepAct = null;
   function showRecepPrompt() {
-    el.querySelector('.kcl-prompt-line').innerHTML = '*doesn’t look up from the screen*';
+    el.querySelector('.kcl-prompt-line').innerHTML = '';
     $prompt.querySelector('kbd').textContent = 'T'; $prompt.querySelector('span').textContent = 'talk to the receptionist';
     $prompt.classList.add('on'); recepPrompt = true;
   }
@@ -876,7 +877,7 @@ function Clinic(el) {
     el.querySelector('.kcl-dlg-name').textContent = 'Reception'; $room.textContent = 'front desk';
     dlg.querySelector('.kcl-standup').innerHTML = 'leave <kbd>esc</kbd>';
     $log.innerHTML = ''; $extra.innerHTML = ''; $input.value = '';
-    addLine('sys', 'The receptionist looks up at you. Slowly.'); recepStare = 3;
+    recepStare = 3; recepAct = { kind: 'stare', t0: performance.now() };
     dlg.classList.add('on'); $input.placeholder = finePointer ? 'press enter to type your message…' : 'tap to type your message…';
   }
   function updateWhere() {
@@ -904,7 +905,6 @@ function Clinic(el) {
     el.querySelector('.kcl-dlg-name').textContent = 'Session'; dlg.querySelector('.kcl-standup').innerHTML = 'stand up <kbd>S</kbd>';
     $room.textContent = `Room ${i + 1}`;
     $log.innerHTML = ''; $extra.innerHTML = ''; $input.value = '';
-    addLine('sys', `You sat down on the ${ROOMS[i].name.replace(/^the /i, '')}.`);
     dlg.classList.add('on');
     $input.placeholder = finePointer ? 'press enter to type your message…' : 'tap to type your message…';
   }
@@ -914,7 +914,8 @@ function Clinic(el) {
     if (s.recep) {                       // she never answers. ever.
       const crisis = CRISIS.test(text.toLowerCase().replace(/[’‘]/g, "'"));
       recepStare = 3;
-      later(800 + Math.random() * 900, () => session === s && addLine('sys', crisis ? CRISIS_LINE : RECEP[(s.n - 1) % RECEP.length]));
+      if (crisis) later(900, () => session === s && addLine('sys', CRISIS_LINE));
+      else later(500 + Math.random() * 500, () => { recepAct = { kind: RECEP_ACTS[(s.n - 1) % RECEP_ACTS.length], t0: performance.now() }; recepStare = 4; });
       return;
     }
     const t = rooms[s.i].therapist, crisis = CRISIS.test(text.toLowerCase().replace(/[’‘]/g, "'"));
@@ -1004,7 +1005,7 @@ function Clinic(el) {
       meter.hp = Math.max(0, meter.hp - rate / 10); $bar.style.width = meter.hp + '%';
       if (id === 'spiky') { bleed = 1 - meter.hp / 100; $blood.style.setProperty('--b', String(bleed)); shake = Math.max(shake, 0.15); }
       if (meter.hp <= 30) {
-        if (!meter.alerted) { meter.alerted = true; el.classList.add('kcl-alarm'); addLine('sys', `Your ${cfg.label} can’t take much more.`, 'bad'); $alert.querySelector('b').textContent = `${cfg.alert[0]} ${cfg.alert[0]}`; shake = 0.6; }
+        if (!meter.alerted) { meter.alerted = true; el.classList.add('kcl-alarm'); $alert.querySelector('b').textContent = `${cfg.alert[0]} ${cfg.alert[0]}`; shake = 0.6; }
         $alert.querySelector('span').innerHTML = `${esc(cfg.alert[1])} <kbd>S</kbd> ${Math.ceil(meter.hp / rate)}`;
         shake = Math.max(shake, 0.25);
       }
@@ -1344,7 +1345,18 @@ function Clinic(el) {
       u.head.rotation.y += (want - u.head.rotation.y) * Math.min(1, dt * (watching ? 2.5 : 1.2));
       u.head.rotation.x += ((watching ? -0.1 : 0.2) - u.head.rotation.x) * Math.min(1, dt * 2.5);   // chin up at you, or down at the screen
       u.head.rotation.z = watching ? Math.sin(t * 0.7) * 0.03 + 0.06 : 0;
-      if (!watching) { u.elbowL.rotation.x = -1.3 + Math.sin(t * 19) * 0.04; u.elbowR.rotation.x = -1.3 + Math.sin(t * 23 + 1) * 0.04; }   // typing
+      // her reactions: lean in and stare · sigh, eyes to the ceiling · turn back to the screen and type harder · point you away
+      const ra = recepAct, ae = ra ? (now - ra.t0) / 1000 : 99; if (ra && ae > 3.4) recepAct = null;
+      const env = ra ? Math.sin(Math.min(1, ae / 3.4) * Math.PI) : 0, kind = ra ? ra.kind : '';
+      const typing = !watching || kind === 'turn', point = kind === 'point' ? Math.min(1, env * 1.6) : 0;
+      if (kind === 'turn') u.head.rotation.y *= 1 - Math.min(1, env * 1.5);
+      if (kind === 'sigh') { u.head.rotation.x = -0.4 * env; u.head.rotation.z = 0.12 * env; }
+      u.body.rotation.x = kind === 'stare' ? 0.16 * env : 0;
+      u.body.scale.y = 1 + (kind === 'sigh' ? Math.max(0, Math.sin(ae * 2.2)) * 0.045 * env : 0);
+      const ty = kind === 'turn' ? 34 : 19;
+      u.elbowR.rotation.x = typing ? -1.3 + Math.sin(t * ty + 1) * 0.05 : -1.3;
+      u.elbowL.rotation.x = point ? -1.3 * (1 - point) : typing ? -1.3 + Math.sin(t * ty) * 0.05 : -1.3;
+      u.armL.rotation.x = -0.3 - 1.05 * point; u.armL.rotation.z = -0.06 - 0.55 * point;
       const nearDesk = recepDist < 2.9 && mode === 'walk' && !session && !locked && inRoom < 0;
       if (nearDesk && !recepPrompt && !$prompt.classList.contains('on')) showRecepPrompt();
       else if (!nearDesk && recepPrompt) hidePrompt();
