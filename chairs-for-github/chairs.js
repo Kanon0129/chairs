@@ -334,7 +334,7 @@ function Pop(onChange) {
         <figure class="kc-card"><img alt=""></figure>
         <figure class="kc-card"><img alt=""></figure>
       </div>
-      <div class="kc-scrollhint">Scroll down</div>
+      <div class="kc-scrollhint"><span>Scroll</span><i></i></div>
       <div class="kc-copy"><p class="kc-desc"></p></div>
       <div class="kc-title"><h2 class="kc-name"></h2><div class="kc-title-level"></div></div>
     </div>
@@ -486,6 +486,8 @@ function Pop(onChange) {
     const my = ++token, j = (index + 1) % N;
     const tplP = loadModel(j);
     page = 0;
+    // text vanishes at once (no fade), so only the chair slides away
+    el.classList.add('kc-snap'); el.classList.remove('ready'); void el.offsetWidth; el.classList.remove('kc-snap');
     el.classList.add('kc-out');                       // current screen slides off to the left
     el.classList.remove('kc-p2', 'kc-pg2');
     hero && hero.goTo(j);
@@ -494,8 +496,6 @@ function Pop(onChange) {
     const tpl = await tplP;
     if (my !== token || closing) { switching = false; return; }
     if (model) scene.remove(model);
-    // the old screen is off to the left now: clear its text so the new one plays in fresh
-    el.classList.remove('ready');
     index = j;
     setText(j);
     place(tpl, { pos: HOME.clone(), scale: 1 }, new THREE.Euler(0, -0.5, 0));
