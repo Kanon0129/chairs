@@ -16,13 +16,16 @@
 /* start screen: the building seen from above, with the title running down the side (like a floor-plan drawing) */
 .kcl-start { position: absolute; inset: 0; z-index: 5; cursor: pointer; color: #111; transition: opacity .6s, visibility 0s .6s; }
 .kcl-started .kcl-start { opacity: 0; visibility: hidden; pointer-events: none; }
-.kcl-title { position: absolute; right: 7vw; top: 8vh; margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .3em; writing-mode: vertical-rl;
-  font-family: var(--head); font-weight: 400; font-style: normal; font-size: min(8vh, 7.5vw); line-height: 1; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
-.kcl-title span:last-child { margin-top: 1.5em; }
+.kcl-titles { position: absolute; left: 0; right: 0; top: 4vh; text-align: center; pointer-events: none; }
+.kcl-title { margin: 0; font-family: var(--head) !important; font-weight: 700 !important; font-style: normal; font-size: min(9.6vw, 17vh); line-height: .86; letter-spacing: -.012em;
+  text-transform: uppercase; white-space: nowrap; color: #111 !important; }
+.kcl-sub-title { margin: .7em 0 0; font-family: var(--head) !important; font-weight: 700; font-size: clamp(12px, 1.25vw, 18px); letter-spacing: .32em; margin-right: -.32em; text-transform: uppercase; color: #111 !important; }
+.kcl-start { cursor: grab; } .kcl-start.grabbing { cursor: grabbing; }
+.kcl-meta, .kcl-enter { pointer-events: none; color: #111 !important; }
 .kcl-meta { position: absolute; margin: 0; font-family: var(--head); font-size: clamp(14px, 1.5vw, 19px); line-height: 1.45; letter-spacing: .02em; }
 .kcl-meta-top { left: 4vw; top: 5vh; }
 .kcl-meta-bottom { right: 7vw; bottom: 6vh; text-align: right; }
-.kcl-enter { position: absolute; left: 4vw; bottom: 6vh; font-family: var(--head); font-style: italic; font-weight: 700; font-size: 22px; text-transform: uppercase; animation: kcl-blink 1.2s steps(2) infinite; }
+.kcl-enter { position: absolute; left: 4vw; bottom: 6vh; font-family: var(--head); font-style: normal; font-weight: 700; font-size: 18px; letter-spacing: .04em; text-transform: uppercase; animation: kcl-blink 1.2s steps(2) infinite; }
 
 /* player + clock (top left) */
 .kcl-hud { position: absolute; left: 20px; top: 20px; z-index: 4; display: flex; align-items: center; gap: 14px; padding: 8px 16px;
@@ -132,7 +135,7 @@
   .kcl-log { max-height: 24vh; }
   .kcl-prompt { bottom: 24px; width: calc(100% - 20px); }
   .kcl-prompt-btn { font-size: 16px; }
-  .kcl-title { right: 5vw; top: 6vh; font-size: min(6vh, 11vw); }
+  .kcl-title { font-size: 10.4vw; } .kcl-titles { top: 6vh; }
   .kcl-meta { font-size: 13px; }
   .kcl-meta-bottom { bottom: 12vh; }
   .kcl-enter { font-size: 18px; }
@@ -272,3 +275,7 @@
 }
 
 .kcl-prompt-line:empty { display: none; }
+/* home: the hint sits in the middle, over the model */
+.kcl-enter { left: 50% !important; top: 58%; bottom: auto !important; transform: translate(-50%, -50%); white-space: nowrap; padding: 8px 16px; color: #111 !important;
+  background: rgba(236,233,58,.88); box-shadow: 3px 3px 0 #111; font-size: 15px !important; letter-spacing: .1em; animation: kcl-blink 1.6s steps(2) infinite; }
+.kcl-start.grabbing .kcl-enter { opacity: 0; animation: none; transition: opacity .2s; }
