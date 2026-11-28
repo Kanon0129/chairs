@@ -361,7 +361,7 @@ function Pop(onChange) {
     svg.setAttribute('viewBox', '0 0 300 190');
     svg.innerHTML = `<polygon points="${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}"/>`;
   })();
-  const PAGES = 2, FLY = 950, COLOUR = 2400, DRAIN = 500, LEAVE = 750;
+  const PAGES = 2, FLY = 950, COLOUR = 1500, DRAIN = 500, LEAVE = 750;
   const HOME = new THREE.Vector3(0, 0.15, 0);
   let page = 0, lockUntil = 0, wheelSum = 0, touchY = null;
   let renderer, scene, cam, model = null, dial = makeDial(1), index = 0, token = 0, hero = null;
@@ -489,7 +489,7 @@ function Pop(onChange) {
     index = j;
     setText(j);
     place(tpl, { pos: HOME.clone(), scale: 1 }, new THREE.Euler(0, -0.5, 0));
-    fly = null; settledAt = performance.now(); colourAt = settledAt + 250;
+    fly = null; settledAt = performance.now(); colourAt = settledAt + 120;
     // jump the stage to the right without animating, then slide it in
     el.classList.add('kc-instant', 'kc-in');
     el.classList.remove('kc-out');
@@ -547,7 +547,7 @@ function Pop(onChange) {
         const p = Math.min(1, Math.max(0, (now - fly.t0) / FLY)), e = easeIO(p);
         model.position.lerpVectors(fly.from.pos, fly.to.pos, e);
         model.scale.setScalar(fly.from.scale + (fly.to.scale - fly.from.scale) * e);
-        if (!fly.home && p > 0.12 && !colourAt) colourAt = now;          // the colour starts almost as soon as it lifts off
+        if (!fly.home && p > 0.04 && !colourAt) colourAt = now;          // the colour starts almost as soon as it lifts off
         if (p >= 1) { if (fly.home) { renderer.render(scene, cam); finishClose(); return; } fly = null; settledAt = now; }
       } else if (settledAt) {
         model.position.y = HOME.y + Math.sin((now - settledAt) / 760) * 0.07;   // gentle float once it lands
@@ -616,7 +616,7 @@ function Page(el) {
   const fit = () => {
     big.style.fontSize = '100px';
     const w = big.scrollWidth, cw = big.parentElement.clientWidth - 2;
-    if (w) big.style.fontSize = Math.floor(Math.min(100 * cw / w * 0.995, innerHeight * 0.17)) + 'px';
+    if (w) big.style.fontSize = (100 * cw / w * 0.998).toFixed(2) + 'px';   // edge to edge
   };
   fit(); addEventListener('resize', fit);
   document.fonts && document.fonts.ready.then(fit);
