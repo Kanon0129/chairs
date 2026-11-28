@@ -490,7 +490,7 @@ const DEFAULT_PAGE = {
   title: 'Sit with discomfort',
   overviewLabel: 'Overview',
   overview: 'Do you know you could use a therapist but keep putting it off because sticking with your old habits feels easier than ripping your heart open, facing the things you’ve been avoiding, realising you might have some shit to sort out and then being forced to actually do something about it?',
-  kicker: 'Well, you, my friend, might need to learn how to sit with discomfort.',
+  kicker: 'Well, my friend, you might need to learn how to sit with discomfort.',
   exploreLabel: 'Explore the chairs',
   explore: 'We have plenty of uncomfortable chairs you can choose from. Explore the full line up!',
   lineupLabel: 'The line-up',
@@ -508,9 +508,8 @@ function Page(el) {
     <header class="kc-cell kc-head"><h1 class="kc-big">${esc(PAGE.title)}</h1></header>
     <div class="kc-grid">
       <div class="kc-col kc-col-l">
-        <section class="kc-cell"><div class="kc-label">${esc(PAGE.overviewLabel)}</div><p class="kc-p">${esc(PAGE.overview)}</p></section>
-        <section class="kc-cell"><p class="kc-p kc-kicker"><mark>${esc(PAGE.kicker)}</mark></p></section>
-        <section class="kc-cell kc-counter"><div class="kc-label">Chairs in the line-up</div><div class="kc-digits">${digits(pad(N))}</div></section>
+        <section class="kc-cell kc-overview"><div class="kc-label">${esc(PAGE.overviewLabel)}</div>
+          <p class="kc-lead">${esc(PAGE.overview)} <mark>${esc(PAGE.kicker)}</mark></p></section>
       </div>
       <div class="kc-col kc-col-m"><div class="ks-chairs"></div></div>
       <div class="kc-col kc-col-r">
