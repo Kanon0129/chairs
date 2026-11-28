@@ -270,3 +270,5 @@
   .kcl-log { height: 110px; font-size: 13px; }
   .kcl-think { max-width: 80%; bottom: auto; top: 16%; font-size: 16px; }
 }
+
+.kcl-prompt-line:empty { display: none; }
