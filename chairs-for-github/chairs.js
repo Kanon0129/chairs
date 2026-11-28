@@ -192,20 +192,17 @@ function Hero(el, pop) {
       <button class="kc-arrow kc-next" aria-label="Next chair"><svg viewBox="0 0 24 48"><polyline points="6,4 18,24 6,44"/></svg></button>
       <div class="kc-loading">Loading</div>
     </div>
-    <button class="kc-shelf" aria-label="Preview this chair">
-      <span class="kc-shelf-top"><span class="kc-shelf-no"></span><span>In stock</span></span>
-      <span class="kc-shelf-name"></span>
-      <span class="kc-shelf-row"><span class="kc-shelf-price"></span><span class="kc-shelf-unit">Discomfort<br>rating</span></span>
-      <span class="kc-shelf-cta">Click to preview <span>→</span></span>
-    </button>`;
+    <div class="kc-inv">
+      <div class="kc-inv-name"></div>
+      <div class="kc-hint">Click to preview</div>
+    </div>`;
   const fb = el.closest('.fe-block');
   if (fb) { const fit = () => { el.style.height = fb.clientHeight + 'px'; }; fit(); new ResizeObserver(fit).observe(fb); }
 
   const view = el.querySelector('.kc-view'), canvas = el.querySelector('canvas'), shadow = el.querySelector('.kc-shadow');
   const renderer = makeRenderer(canvas), scene = makeScene(renderer);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-  const $load = el.querySelector('.kc-loading'), $name = el.querySelector('.kc-shelf-name'),
-        $no = el.querySelector('.kc-shelf-no'), $price = el.querySelector('.kc-shelf-price');
+  const $load = el.querySelector('.kc-loading'), $name = el.querySelector('.kc-inv-name');
 
   let index = 0, cur = null, busy = false, visible = true, spin = 0, vel = 0, down = null;
   const pivots = {};
@@ -213,9 +210,6 @@ function Hero(el, pop) {
 
   this.label = () => {
     $name.textContent = CHAIRS[index].name;
-    $no.textContent = 'Art. no. ' + String(index + 1).padStart(4, '0');
-    $price.innerHTML = `${CHAIRS[index].level}<small>/10</small>`;
-    $name.parentElement.classList.remove('kc-swap-in'); void $name.offsetWidth; $name.parentElement.classList.add('kc-swap-in');
     el.dispatchEvent(new CustomEvent('kc-change', { detail: index, bubbles: true }));
   };
 
@@ -263,7 +257,6 @@ function Hero(el, pop) {
   this.setRotation = (rot) => { if (cur) cur.rotation.copy(rot); };
   el.querySelector('.kc-prev').addEventListener('click', () => go(-1));
   el.querySelector('.kc-next').addEventListener('click', () => go(1));
-  el.querySelector('.kc-shelf').addEventListener('click', () => { if (!busy) pop.open(index, self); });
   el.tabIndex = 0;
   el.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight') go(1);
@@ -613,12 +606,6 @@ function siteFonts() {
 }
 function start() {
   siteFonts();
-  if (!document.getElementById('kc-garamond')) {
-    const l = document.createElement('link');
-    l.id = 'kc-garamond'; l.rel = 'stylesheet';
-    l.href = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap';
-    document.head.appendChild(l);
-  }
   const pages = [...document.querySelectorAll('.ks-chairs-page')].map((p) => ({ p, page: new Page(p) }));
   const heroes = document.querySelectorAll('.ks-chairs');
   if (!heroes.length) return;
