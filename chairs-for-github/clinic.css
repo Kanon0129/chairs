@@ -279,3 +279,9 @@
 .kcl-enter { left: 50% !important; top: 58%; bottom: auto !important; transform: translate(-50%, -50%); white-space: nowrap; padding: 8px 16px; color: #111 !important;
   background: rgba(236,233,58,.88); box-shadow: 3px 3px 0 #111; font-size: 15px !important; letter-spacing: .1em; animation: kcl-blink 1.6s steps(2) infinite; }
 .kcl-start.grabbing .kcl-enter { opacity: 0; animation: none; transition: opacity .2s; }
+
+/* home: the title and notes sit behind the model; only "click to enter" sits on top */
+.kcl-home { position: absolute; inset: 0; z-index: 0; pointer-events: none; color: #111; transition: opacity .6s; }
+.kcl-started .kcl-home { opacity: 0; }
+.kcl-canvas { z-index: 1; }
+.kcl-enter { top: 50%; }
