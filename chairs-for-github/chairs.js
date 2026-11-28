@@ -293,7 +293,7 @@ function Hero(el, pop) {
     const w = view.clientWidth, h = view.clientHeight, cw = canvas.clientWidth, ch = canvas.clientHeight;
     if (!w || !h || !cw || !ch) return;
     renderer.setSize(cw, ch, false);
-    cam.fov = 30; fitCamera(cam, w, h, 5.6, 2.55);              // frame the chair to the box (bigger than before)...
+    cam.fov = 30; fitCamera(cam, w, h, 6.2, 2.85);              // frame the chair to the box (bigger than before)...
     cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(15)) * ch / h));
     cam.aspect = cw / ch; cam.updateProjectionMatrix();         // ...while the canvas reaches past the box edges
   };
@@ -314,7 +314,7 @@ function Hero(el, pop) {
       if (c === cur && !busy) c.scale.setScalar(grow);
     }
     // hover: the chair swells and breaks out of its box
-    grow += ((hovering && !busy ? 1.9 : 1) - grow) * (1 - Math.exp(-dt * 5));
+    grow += ((hovering && !busy ? 2.1 : 1) - grow) * (1 - Math.exp(-dt * 5));
     el.classList.toggle('kc-lift', grow > 1.02);
     shadow.style.transform = `translateX(-50%) scale(${1 - bob * 0.12})`;
     shadow.style.opacity = 0.32 - bob * 0.08;
