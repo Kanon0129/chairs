@@ -319,3 +319,19 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 @keyframes kc-flash { 50% { opacity: 0; } }
 .kc-lift .kc-cta { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .kc-cta { animation: none; } }
+
+/* white corner triangle, top right: back to "it's not ads" */
+.kc-corner {
+  position: fixed; top: 0; right: 0; z-index: 9000; width: 120px; height: 120px;
+  background: #fff; clip-path: polygon(0 0, 100% 0, 100% 100%); color: #000;
+  transform: translate(70%, -70%); transition: transform .45s cubic-bezier(.3,1.4,.5,1);
+  box-shadow: none;
+}
+.kc-corner.on { transform: none; }
+.kc-corner svg {
+  position: absolute; right: 16px; top: 16px; width: 30px; height: 30px;
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  transition: transform .2s;
+}
+.kc-corner:hover svg { transform: translateX(-4px); }
+@media (hover: none) { .kc-corner { transform: none; width: 84px; height: 84px; } .kc-corner svg { right: 10px; top: 10px; width: 24px; height: 24px; } }
