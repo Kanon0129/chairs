@@ -5,6 +5,11 @@
 import * as THREE from 'https://esm.sh/three@0.170.0';
 import { GLTFLoader } from 'https://esm.sh/three@0.170.0/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'https://esm.sh/three@0.170.0/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'https://esm.sh/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'https://esm.sh/three@0.170.0/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'https://esm.sh/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'https://esm.sh/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js';
+import { OutputPass } from 'https://esm.sh/three@0.170.0/examples/jsm/postprocessing/OutputPass.js';
 
 /* ------------------------------------------------------------------
    EDIT HERE
@@ -156,10 +161,18 @@ const concrete = canvasTex(512, 512, (g, w) => {
   g.strokeStyle = 'rgba(0,0,0,.12)'; g.lineWidth = 2; g.strokeRect(0, 0, w, w);
 }, [8, 8]);
 const flat = (color, rough = 0.9, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+const plaster = canvasTex(256, 256, (g, W, H) => {
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+  for (let k = 0; k < 5000; k++) { g.fillStyle = `rgba(${rnd() > .5 ? '255,255,255' : '90,70,50'},${rnd() * .05})`; g.fillRect(rnd() * W, rnd() * H, 2, 2); }
+  const top = g.createLinearGradient(0, 0, 0, H * 0.35); top.addColorStop(0, 'rgba(70,50,35,.28)'); top.addColorStop(1, 'rgba(70,50,35,0)'); g.fillStyle = top; g.fillRect(0, 0, W, H * 0.35);
+  const bot = g.createLinearGradient(0, H, 0, H * 0.86); bot.addColorStop(0, 'rgba(60,40,25,.3)'); bot.addColorStop(1, 'rgba(60,40,25,0)'); g.fillStyle = bot; g.fillRect(0, H * 0.86, W, H * 0.14);
+  [[0, 1], [W, -1]].forEach(([x0, d]) => { const sd = g.createLinearGradient(x0, 0, x0 + d * W * 0.12, 0); sd.addColorStop(0, 'rgba(70,50,35,.16)'); sd.addColorStop(1, 'rgba(70,50,35,0)'); g.fillStyle = sd; g.fillRect(d > 0 ? 0 : W * 0.88, 0, W * 0.12, H); });
+});
+const wallMat = (color) => new THREE.MeshStandardMaterial({ map: plaster, color, roughness: 0.92 });
 const MAT = {
   floor: new THREE.MeshStandardMaterial({ map: concrete, roughness: 0.7 }),
   corridor: flat(0x161616, 0.85),
-  wall: flat(0xece2d2, 0.95),
+  wall: wallMat(0xece2d2),
   ceiling: new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 1, side: THREE.BackSide }),
   black: flat(0x161616, 0.6), white: flat(0xf4f2ee, 0.6), yellow: flat(YELLOW, 0.8),
   fabric: flat(0x7d7a74, 1), wood: flat(0x6b4428, 0.6), metal: flat(0xb8b8b8, 0.3, 0.9),
@@ -423,7 +436,7 @@ Object.assign(MAT, {
   china: flat(0xf7f6f2, 0.25), coffee: flat(0x24130a, 0.15), cork: flat(0x8a6440, 1), succ: flat(0x93b08c, 0.8),
   zig: new THREE.MeshStandardMaterial({ map: zigzag, roughness: 0.6 }), beige: flat(0xd9d0bb, 0.7),
   blind: new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.6, transparent: true, opacity: 0.62, side: THREE.DoubleSide }),
-  roomFloor: new THREE.MeshStandardMaterial({ map: woodFloor, roughness: 0.55 }),
+  roomFloor: new THREE.MeshStandardMaterial({ map: woodFloor, roughness: 0.55 }), skirt: flat(0xf3eee4, 0.6),
 });
 
 /* ---------- simple furniture ---------- */
@@ -467,6 +480,45 @@ function doorPlaque(i, r) {
     for (let k = 0; k < 10; k++) { g.fillStyle = k < r.level ? '#111' : 'rgba(0,0,0,.18)'; g.fillRect(190 + k * 24, ch - 54, 18, 24); }
   });
   return new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+}
+
+/* ---------- room dressing: skirting, rug, prints, radiator, ceiling light, a desk with a CRT ---------- */
+const rugTex = pixTex(128, 96, (g, W, H) => {
+  g.fillStyle = '#5a2a44'; g.fillRect(0, 0, W, H);
+  for (let k = 0; k < 900; k++) { g.fillStyle = ['#7a3a5e', '#3e1c30', '#9a5a7a', '#6a3050'][k % 4]; g.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2, 1); }
+  g.strokeStyle = '#c9a26a'; g.lineWidth = 2; g.strokeRect(6, 6, W - 12, H - 12); g.strokeStyle = '#3a1828'; g.strokeRect(10, 10, W - 20, H - 20);
+}, 10);
+function artTex(k) {
+  return pixTex(96, 128, (g, W, H) => {
+    const pal = [['#e9dcc4', '#c8553d', '#2d4a6b', '#e2b44a'], ['#dfe6e2', '#6a8f7a', '#d98c5f', '#2e2e3a'], ['#efe4d0', '#3f6fb5', '#e8c547', '#b8443a']][k % 3];
+    g.fillStyle = pal[0]; g.fillRect(0, 0, W, H);
+    g.fillStyle = pal[1]; g.beginPath(); g.arc(W * 0.4, H * 0.38, W * 0.26, 0, Math.PI * 2); g.fill();
+    g.fillStyle = pal[2]; g.fillRect(W * 0.18, H * 0.58, W * 0.64, H * 0.12);
+    g.fillStyle = pal[3]; g.beginPath(); g.moveTo(W * 0.55, H * 0.9); g.lineTo(W * 0.85, H * 0.6); g.lineTo(W * 0.85, H * 0.9); g.fill();
+  }, 10);
+}
+function dressRoom(g, r, i, pairZ, rot) {
+  const sk = MAT.skirt, s = r.side;
+  g.add(box(0.025, 0.11, 7.8, sk, s * (OUT - 0.13), 0.055, r.zc));
+  g.add(box(6.2, 0.11, 0.025, sk, s * (CORR + OUT) / 2, 0.055, r.zc - 3.91), box(6.2, 0.11, 0.025, sk, s * (CORR + OUT) / 2, 0.055, r.zc + 3.91));
+  g.add(box(0.025, 0.11, r.doorZ - DOOR_W / 2 - (r.zc - 4), sk, s * (CORR + 0.09), 0.055, (r.doorZ - DOOR_W / 2 + r.zc - 4) / 2));
+  g.add(box(0.025, 0.11, r.zc + 4 - (r.doorZ + DOOR_W / 2), sk, s * (CORR + 0.09), 0.055, (r.zc + 4 + r.doorZ + DOOR_W / 2) / 2));
+  // a rug under the two chairs
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.2), new THREE.MeshStandardMaterial({ map: rugTex, roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(r.cx, 0.006, pairZ + 0.1); rug.userData.floor = true; g.add(rug);
+  // two framed prints on the wall by the door
+  [-0.8, 0.8].forEach((dx, k) => {
+    const f = new THREE.Group();
+    f.add(box(0.62, 0.8, 0.03, MAT.pine, 0, 0, 0));
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.7), new THREE.MeshStandardMaterial({ map: artTex(i + k), roughness: 0.4 })); pic.position.z = 0.017; f.add(pic);
+    f.position.set(r.cx + s * (dx + 0.7), 1.65, r.zc + 3.9); f.rotation.y = Math.PI; g.add(f);
+  });
+  // radiator under the window
+  const rad = new THREE.Group(); rad.add(box(2.2, 0.5, 0.06, MAT.white, 0, 0.42, 0)); for (let k = 0; k < 22; k++) rad.add(box(0.05, 0.52, 0.09, MAT.white, -1.05 + k * 0.1, 0.42, 0.02));
+  rad.position.set(s * (OUT - 0.22), 0, r.zc); rad.rotation.y = rot; g.add(rad);
+  // ceiling light
+  g.add(cyl(0.28, 0.32, 0.06, MAT.lamp, r.cx, WALL_H - 0.03, r.zc, 24));
+  // a desk with a beige CRT in the far corner
+  if (!r.scene) { const d = crtDesk(); d.position.set(s * (OUT - 1.25), 0, r.zc - 3.1); d.rotation.y = 0; g.add(d); }
 }
 
 /* ---------- build ---------- */
@@ -517,7 +569,7 @@ function buildClinic(scene) {
   const rooms = roomInfo.map((r, i) => {
     const g = new THREE.Group(); root.add(g);
     const rot = r.side < 0 ? Math.PI / 2 : -Math.PI / 2;
-    g.add(box(0.03, WALL_H, 7.85, flat(r.wall, 0.9), r.side * (OUT - T / 2 - 0.02), WALL_H / 2, r.zc));
+    g.add(box(0.03, WALL_H, 7.85, wallMat(r.wall), r.side * (OUT - T / 2 - 0.02), WALL_H / 2, r.zc));
     const win = windowWall(); win.position.set(r.side * (OUT - T / 2 - 0.05), 0, r.zc); win.rotation.y = rot; g.add(win);
     const wl = new THREE.PointLight(0xdfe9ff, 0.9, 6, 1.5); wl.position.set(r.side * (OUT - 1.2), 1.8, r.zc); g.add(wl);
     // the door: swings open into the room as you get close. The chair's name is on it.
@@ -543,7 +595,8 @@ function buildClinic(scene) {
     let therapist = null;
     if (seat) { therapist = person({ ...looks[i], seat: seatH, notebook: true }); therapist.position.copy(seat); therapist.lookAt(patient.x, 0, patient.z); if (!r.scene) therapist.translateZ(0.05); g.add(therapist); }
     const lamp = floorLamp(); lamp.position.set(r.side * (OUT - 0.5), 0, r.zc - 3.3); g.add(lamp);
-    const pl = plant(); pl.position.set(r.side * (OUT - 0.5), 0, r.zc + 3.3); g.add(pl);
+    const pl = plant(); pl.position.set(r.side * (CORR + 0.55), 0, r.zc + 3.45); g.add(pl);
+    dressRoom(g, r, i, pairZ, rot);
     const ck = clock(); ck.position.set(r.cx, 2.4, r.zc - 3.9); g.add(ck);
     const room = new THREE.PointLight(0xfff4e4, 1.1, 9, 1.6); room.position.set(r.cx, 2.9, r.zc); g.add(room);
     return { ...r, therapist, patient, chairLook, seatH, look: looks[i], clockHand: ck.userData.hand };
@@ -562,6 +615,7 @@ function placeChair(scene, room) {
     wrap.position.copy(room.patient); wrap.lookAt(room.chairLook.x, 0, room.chairLook.z);
     wrap.add(shadowBlob(size.x * s * 1.5, size.z * s * 1.5));
     m.traverse((o) => { if (o.isMesh) o.userData.chairOf = room.i; });
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     scene.add(wrap); room.chair = wrap;
     if (room.scene === 'cafe') {
       // the therapist takes the proper seat (the stool at the end of the block); you get the table
@@ -576,14 +630,28 @@ function placeChair(scene, room) {
 
 /* ---------- you: your own arms and legs, drawn on top of the view ---------- */
 function makeMe() {
-  const skin = flat('#e3b08c', 0.55), sleeve = flat(0x1b1b1b, 0.95), trousers = flat(0x55524c, 0.95), shoe = flat(0x161616, 0.6);
+  const skin = new THREE.MeshStandardMaterial({ color: '#f0c29b', roughness: 0.45, emissive: '#3a1608', emissiveIntensity: 0.3 }), sleeve = flat(0x1b1b1b, 0.95), trousers = flat(0x55524c, 0.95), shoe = flat(0x161616, 0.6);
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const arm = (s) => {                                   // origin = wrist; the sleeve runs back towards you, the hand points away
+  const arm = (s) => {                                   // origin = wrist; bare forearm runs back towards you, the hand points away
     const g = new THREE.Group();
-    g.add(box(0.085, 0.085, 0.55, sleeve, 0, 0, 0.31), box(0.095, 0.095, 0.035, sleeve, 0, 0, 0.04),
-          box(0.05, 0.04, 0.04, skin, 0, 0, 0.005), box(0.072, 0.026, 0.08, skin, 0, 0, -0.045));
-    for (let f = 0; f < 4; f++) { const Lf = 0.05 - Math.abs(f - 1.5) * 0.008, fg = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, Lf, 3, 7), skin); fg.rotation.x = Math.PI / 2 - 0.22; fg.position.set((-0.027 + f * 0.018) * -s, -0.008, -0.09 - Lf / 2); g.add(fg); }
-    const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.01, 0.04, 3, 7), skin); th.rotation.set(Math.PI / 2, 0, 0); th.rotation.y = s * 0.55; th.position.set(-s * 0.045, 0.002, -0.045); g.add(th);
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.029, 0.52, 20, 1), skin); fore.rotation.x = Math.PI / 2; fore.position.z = 0.27; g.add(fore);
+    g.add(cyl(0.062, 0.062, 0.12, sleeve, 0, 0, 0.58, 16)); g.children[g.children.length - 1].rotation.x = Math.PI / 2;      // t-shirt sleeve, mostly out of shot
+    const ball = (sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), skin); m.scale.set(sx, sy, sz); m.position.set(x, y, z); g.add(m); return m; };
+    ball(0.033, 0.024, 0.03, 0, 0, 0.012);                                   // wrist
+    ball(0.044, 0.016, 0.052, 0, 0, -0.036);                                 // palm
+    ball(0.021, 0.016, 0.026, -s * 0.022, -0.005, -0.012);                   // the pad at the base of the thumb
+    const seg = (parent, r, L, curl) => {                                    // one finger bone: a capsule hanging off a joint
+      const j = new THREE.Group(); j.rotation.x = curl; parent.add(j);
+      const c = new THREE.Mesh(new THREE.CapsuleGeometry(r, L, 4, 12), skin); c.rotation.x = Math.PI / 2; c.position.z = -L / 2 - r * 0.4; j.add(c);
+      const next = new THREE.Group(); next.position.z = -L - r * 0.7; j.add(next); return next;
+    };
+    const FX = [0.027, 0.009, -0.009, -0.026], FY = [0.12, 0.03, -0.07, -0.17], FL = [[0.03, 0.021, 0.016], [0.033, 0.023, 0.017], [0.031, 0.021, 0.016], [0.024, 0.016, 0.013]], FR = [0.0088, 0.0092, 0.0086, 0.0075];
+    for (let f = 0; f < 4; f++) {
+      const base = new THREE.Group(); base.position.set(-s * FX[f], -0.002, -0.078 + Math.abs(f - 1.3) * 0.004); base.rotation.y = s * FY[f]; g.add(base);
+      let j = base; FL[f].forEach((L, k) => { j = seg(j, FR[f] * (1 - k * 0.08), L, k === 0 ? -0.06 : -0.14); });
+    }
+    const tb = new THREE.Group(); tb.position.set(-s * 0.034, -0.006, -0.022); tb.rotation.set(0, s * 0.8, s * 0.45); g.add(tb);
+    let tj = seg(tb, 0.0105, 0.026, -0.1); seg(tj, 0.0098, 0.02, -0.18);
     body.add(g); return g;
   };
   const leg = (s) => {                                   // origin = knee; the thigh runs back towards you, the shin hangs down
@@ -597,7 +665,7 @@ function makeMe() {
 const OFF = { legL: [-0.12, -1.5, -0.5, 0, 0, 0], legR: [0.12, -1.5, -0.5, 0, 0, 0] };
 const POSES = {
   hidden: { armL: [-0.3, -1, -0.4, 0, 0, 0], armR: [0.3, -1, -0.4, 0, 0, 0], ...OFF },
-  walk:   { armL: [-0.21, -0.27, -0.5, 0.42, -0.22, 0.25], armR: [0.21, -0.27, -0.5, 0.42, 0.22, -0.25], ...OFF },
+  walk:   { armL: [-0.19, -0.28, -0.47, 1.0, -0.4, -2.85], armR: [0.19, -0.28, -0.47, 1.0, 0.4, 2.85], ...OFF },        // open palms towards you, fanned out        // open palms, turned up towards you
   seat:   { armL: [-0.19, -0.27, -0.6, 0.5, -0.05, 0.25], armR: [0.19, -0.27, -0.6, 0.5, 0.05, -0.25], legL: [-0.12, -0.33, -0.74, 0.28, 0.04, 0], legR: [0.12, -0.33, -0.74, 0.28, -0.04, 0] },
   cuck:   { armL: [-0.05, -0.26, -0.6, 0.55, -0.6, 0.1], armR: [0.05, -0.26, -0.6, 0.55, 0.6, -0.1], legL: [-0.12, -0.33, -0.74, 0.28, 0.04, 0], legR: [0.12, -0.33, -0.74, 0.28, -0.04, 0] },
   cafe:   { armL: [-0.3, -0.33, -0.4, 1.1, -0.25, 0.3], armR: [0.3, -0.33, -0.4, 1.1, 0.25, -0.3], legL: [-0.12, -0.4, -0.58, 0.12, 0.05, 0], legR: [0.12, -0.4, -0.58, 0.12, -0.05, 0] },
@@ -625,7 +693,7 @@ function Clinic(el) {
     <div class="kcl-think"></div>
     <div class="kcl-blood"></div>
     <div class="kcl-alert"><b></b><span></span></div>
-    <div class="kcl-bars"></div><div class="kcl-replay"><b>replay</b><span>therapist cam</span></div><div class="kcl-sub"></div>
+    <div class="kcl-bars"></div><div class="kcl-sub"></div>
     <div class="kcl-prompt"><div class="kcl-prompt-line"></div><button class="kcl-prompt-btn" type="button"><kbd>S</kbd><span></span></button></div>
     <div class="kcl-over"><div><i>session over</i><p></p><div class="kcl-over-acts"><button class="kcl-act kcl-again">try again</button><button class="kcl-act ghost kcl-leave">back to the corridor</button></div></div></div>
     <div class="kcl-flash"></div>
@@ -644,18 +712,34 @@ function Clinic(el) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.autoClear = false;
   const scene = new THREE.Scene(); scene.background = new THREE.Color(YELLOW);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2a6, 0.55));
-  renderer.toneMappingExposure = 0.9;
-  const cam = new THREE.PerspectiveCamera(60, 1, 0.05, 200);
+  scene.add(new THREE.HemisphereLight(0xfff6ea, 0xb9a88f, 0.5));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // sunlight through the window of whichever room you're in (one shadow-casting light, moved room to room)
+  const sun = new THREE.SpotLight(0xfff0d8, 6, 16, 0.95, 0.7, 1.1); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0006; sun.shadow.radius = 5;
+  scene.add(sun, sun.target); let sunRoom = -2;
+  // the late-90s render look: a soft glow on bright things, a vignette, a little grain
+  const composer = new EffectComposer(renderer);
+  const worldPass = new RenderPass(scene, null); composer.addPass(worldPass);
+  const vmPass = new RenderPass(null, null); vmPass.clear = false; vmPass.clearDepth = true; composer.addPass(vmPass);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.16, 0.5, 0.92); composer.addPass(bloom);
+  const grade = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2D tDiffuse; uniform float uTime; varying vec2 vUv; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } void main(){ vec4 c = texture2D(tDiffuse, vUv); float d = distance(vUv, vec2(0.5)); c.rgb *= 1.0 - smoothstep(0.42, 0.95, d) * 0.38; c.rgb += (h(vUv * 913.0 + uTime) - 0.5) * 0.03; gl_FragColor = c; }',
+  });
+  composer.addPass(grade); composer.addPass(new OutputPass());
+  renderer.toneMappingExposure = 0.72;
+  const cam = new THREE.PerspectiveCamera(60, 1, 0.05, 200); worldPass.camera = cam;
   // your body gets its own little scene so it never pokes through walls
   const vmScene = new THREE.Scene(), vmCam = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
   vmScene.add(new THREE.HemisphereLight(0xffffff, 0x8a847a, 1.5));
   const vd = new THREE.DirectionalLight(0xffffff, 1.3); vd.position.set(0.6, 1, 0.5); vmScene.add(vd);
-  const me = makeMe(); vmScene.add(me.root);
+  const me = makeMe(); vmScene.add(me.root); vmPass.scene = vmScene; vmPass.camera = vmCam;
   let vmPose = 'hidden';
   Object.entries(POSES.hidden).forEach(([k, q]) => { me.parts[k].position.set(q[0], q[1], q[2]); });
 
   const { ceilings, rooms, doors } = buildClinic(scene);
+  scene.traverse((o) => { if (o.isMesh && !o.material.isMeshBasicMaterial && !ceilings.includes(o)) { o.castShadow = !o.userData.floor; o.receiveShadow = true; } });
   const people = () => rooms.map((r) => r.therapist).filter(Boolean);
   const tagPerson = (p) => p.traverse((o) => { if (o.isMesh) o.userData.person = p; });
   people().forEach(tagPerson);
@@ -890,7 +974,7 @@ function Clinic(el) {
   function replay(i, at) {
     const id = ROOMS[i].id, cfg = ENDURE[id], r = rooms[i], ri = roomInfo[i], t = r.therapist;
     mode = 'replay'; vmPose = 'hidden'; forceDoor = i; roll = 0; resetEffects();
-    el.classList.add('kcl-cine'); el.querySelector('.kcl-replay b').textContent = 'replay'; el.querySelector('.kcl-replay span').textContent = 'therapist cam';
+    el.classList.add('kcl-cine'); 
     const you = makeYou(cfg.end), outer = new THREE.Group(); outer.add(you.lier);
     const c = { kind: cfg.end, i, you, outer, t0: performance.now(), over: false };
     if (id === 'cuck' && t) t.userData.still = true;
@@ -925,7 +1009,7 @@ function Clinic(el) {
     vmPose = 'walk'; resetEffects(); sub('');
     flyTo(ri.view.clone(), w.position.clone().setY(0.9), 900, () => {
       mode = 'replay'; vmPose = 'hidden'; el.classList.add('kcl-cine');
-      el.querySelector('.kcl-replay b').textContent = 'now showing'; el.querySelector('.kcl-replay span').textContent = 'untitled (chair)';
+      
       const c = { kind: 'art', i, t0: performance.now(), over: false, view: ri.view.clone(), center: w.position.clone(), parts: [] };
       // the therapist gets up
       const st = person({ ...r.look }); st.position.copy(t.position); scene.add(st); t.visible = false; c.st = st;
@@ -1105,7 +1189,7 @@ function Clinic(el) {
 
   let baseFov = 60;
   const resize = () => {
-    const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false);
+    const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
     cam.aspect = vmCam.aspect = w / h; baseFov = w / h < 1 ? 72 : 60; if (mode !== 'replay') cam.fov = baseFov; vmCam.fov = baseFov;
     if (mode === 'intro' && w / h > 1.1) cam.setViewOffset(w * 1.3, h, w * 0.3, 0, w, h); else cam.clearViewOffset();
     cam.updateProjectionMatrix(); vmCam.updateProjectionMatrix();
@@ -1166,8 +1250,12 @@ function Clinic(el) {
 
     people().forEach((p) => animatePerson(p, t, dt));
     rooms.forEach((r) => { r.clockHand.rotation.z = -t * 0.6; });
-    renderer.clear(); renderer.render(scene, cam);
-    if (mode !== 'intro' && mode !== 'replay' && mode !== 'down') { renderer.clearDepth(); renderer.render(vmScene, vmCam); }
+    // move the sun to the room you're in
+    const sr = roomAt(cam.position.x, cam.position.z);
+    if (sr >= 0 && sr !== sunRoom) { sunRoom = sr; const q = roomInfo[sr]; sun.position.set(q.side * (OUT - 0.2), 2.3, q.zc + 0.5); sun.target.position.set(q.cx - q.side * 0.6, 0, q.zc - 0.6); sun.target.updateMatrixWorld(); }
+    vmPass.enabled = mode !== 'intro' && mode !== 'replay' && mode !== 'down';
+    bloom.enabled = grade.enabled = mode !== 'intro'; grade.uniforms.uTime.value = t % 10;
+    composer.render();
     requestAnimationFrame(loop);
   })(last);
 }
