@@ -12,12 +12,12 @@ import { RoomEnvironment } from 'https://esm.sh/three@0.170.0/examples/jsm/envir
 const YELLOW = 0xece93a;
 // h = real height (m), eye = your eye height when sitting in it, wall = the room's feature wall
 const ROOMS = [
-  { id: 'folding', name: 'The standard folding chair', level: 6, model: '../fart-full.glb', h: 0.86, eye: 1.15, wall: YELLOW },
-  { id: 'beach',   name: 'The beach chair',            level: 5, model: '../beach-full.glb', h: 0.72, eye: 0.62, wall: 0x161616 },
-  { id: 'cafe',    name: 'The fancy café chair',       level: 6, model: '../cafe-full.glb',  h: 1.0,  eye: 1.3,  wall: YELLOW, scene: 'cafe' },
-  { id: 'spiky',   name: 'The spiky chair',            level: 9, model: '../spiky-full.glb', h: 1.45, eye: 1.2,  wall: 0x161616 },
-  { id: 'wooden',  name: 'The wavy wooden art chair',  level: 7, model: '../wooden-full.glb', h: 0.95, eye: 1.15, wall: YELLOW },
-  { id: 'cuck',    name: 'The cuck chair',             level: 8, model: '../cuck-full.glb',  h: 1.05, eye: 1.15, wall: 0x161616, scene: 'bed' },
+  { id: 'folding', name: 'The standard folding chair', level: 6, model: '../fart-full.glb', h: 0.86, eye: 1.15, wall: 0xe8cfb6 },
+  { id: 'beach',   name: 'The beach chair',            level: 5, model: '../beach-full.glb', h: 0.72, eye: 0.62, wall: 0xd5dfe2 },
+  { id: 'cafe',    name: 'The fancy café chair',       level: 6, model: '../cafe-full.glb',  h: 1.0,  eye: 1.3,  wall: 0xebd8be, scene: 'cafe' },
+  { id: 'spiky',   name: 'The spiky chair',            level: 9, model: '../spiky-full.glb', h: 1.45, eye: 1.2,  wall: 0xcfc3c6 },
+  { id: 'wooden',  name: 'The wavy wooden art chair',  level: 7, model: '../wooden-full.glb', h: 0.95, eye: 1.15, wall: 0xe3d0ae },
+  { id: 'cuck',    name: 'The cuck chair',             level: 8, model: '../cuck-full.glb',  h: 1.05, eye: 1.15, wall: 0xd9c6c0, scene: 'bed' },
 ];
 // what the therapist says when you walk in (before you sit)
 const GREET = {
@@ -60,7 +60,7 @@ const FLAVOUR = {
 const ENDURE = {
   folding: { secs: 24, label: 'butt', alert: ['butt hurts', 'stand up'], out: 'nope. NOPE.', end: 'roll', lines: ['*writes something down*', 'Same time next week.'], over: ['session over', 'your butt gave out.'] },
   wooden:  { secs: 18, label: 'comfort', alert: ['can’t get comfy', 'stand up'], end: 'art', lines: ['It’s not a chair.', 'It’s a piece.', 'Please don’t sit on it.'], over: ['now showing', 'the chair has been promoted to art.'] },
-  beach:   { secs: 22, label: 'circulation', alert: ['limbs stuck', 'press esc'], end: 'stuck', lines: ['Do you need a hand?', '*doesn’t get up*'], over: ['session over', 'you became one with the beach chair.'] },
+  beach:   { secs: 22, label: 'circulation', alert: ['limbs stuck', 'wriggle out'], end: 'stuck', lines: ['Do you need a hand?', '*doesn’t get up*'], over: ['session over', 'you became one with the beach chair.'] },
   spiky:   { secs: 15, label: 'health', alert: ['bleeding', 'stand up'], out: 'i need… air…', end: 'bleed', lines: ['…', 'I’ll get a towel. We don’t have towels.'], over: ['session over', 'you sat with a little too much discomfort.'] },
   cafe:    { secs: 22, label: 'dignity', alert: ['on a table', 'get down'], out: 'i need to get down.', end: 'roll', lines: ['You could’ve had the stool.', '*crosses legs*'], over: ['session over', 'you fell off the table.'] },
   cuck:    { secs: 20, label: 'composure', alert: ['too awkward', 'leave'], out: 'i can’t do this.', end: 'curl', lines: ['…', '…'], over: ['session over', 'you couldn’t take the silence.'] },
@@ -159,7 +159,7 @@ const flat = (color, rough = 0.9, metal = 0) => new THREE.MeshStandardMaterial({
 const MAT = {
   floor: new THREE.MeshStandardMaterial({ map: concrete, roughness: 0.7 }),
   corridor: flat(0x161616, 0.85),
-  wall: flat(0xf1efea, 0.95),
+  wall: flat(0xece2d2, 0.95),
   ceiling: new THREE.MeshStandardMaterial({ color: 0xf7f6f2, roughness: 1, side: THREE.BackSide }),
   black: flat(0x161616, 0.6), white: flat(0xf4f2ee, 0.6), yellow: flat(YELLOW, 0.8),
   fabric: flat(0x7d7a74, 1), wood: flat(0x6b4428, 0.6), metal: flat(0xb8b8b8, 0.3, 0.9),
@@ -185,19 +185,248 @@ function shadowBlob(w, d, a = 0.3) {
   m.rotation.x = -Math.PI / 2; m.position.y = 0.012; return m;
 }
 
+/* ---------- early-2000s CG look: small painted textures, a bit of grain, nearest-neighbour so they go pixelly up close ---------- */
+const css = (c) => (typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c);
+const shade = (c, f) => { const k = new THREE.Color(css(c)).convertLinearToSRGB(); k.r = Math.min(1, k.r * f); k.g = Math.min(1, k.g * f); k.b = Math.min(1, k.b * f); return '#' + k.convertSRGBToLinear().getHexString(); };
+function pixTex(w, h, draw, grain = 12) {
+  const t = canvasTex(w, h, (g, cw, ch) => {
+    draw(g, cw, ch);
+    const im = g.getImageData(0, 0, cw, ch), d = im.data;
+    for (let k = 0; k < d.length; k += 4) { const n = (rnd() - 0.5) * grain; d[k] += n; d[k + 1] += n; d[k + 2] += n; }
+    g.putImageData(im, 0, 0);
+  });
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.anisotropy = 1;
+  return t;
+}
+const sideways = (g, W, fn) => { fn(0); fn(W); };              // the front of a cylinder sits on both edges of its texture
+
+// the whole head is one texture wrapped round a sphere: face at the front (x = 64), hair everywhere else
+function headTex(o) {
+  return pixTex(256, 128, (g, W, H) => {
+    const skin = css(o.skin), hair = css(o.hair), hair2 = css(o.hair2 || o.hair);
+    const fd = (x) => { const d = Math.abs(x - 64); return Math.min(d, 256 - d); };     // 0 = middle of the face, 128 = back of the head
+    g.fillStyle = skin; g.fillRect(0, 0, W, H);
+    for (let x = 0; x < W; x++) { g.fillStyle = `rgba(60,25,10,${Math.min(0.32, Math.max(0, (fd(x) - 14) / 80) * 0.32)})`; g.fillRect(x, 0, 1, H); }
+    const jaw = g.createLinearGradient(0, 92, 0, 128); jaw.addColorStop(0, 'rgba(60,25,10,0)'); jaw.addColorStop(1, 'rgba(60,25,10,.4)'); g.fillStyle = jaw; g.fillRect(0, 92, W, 36);
+    g.fillStyle = 'rgba(205,95,80,.14)'; g.fillRect(44, 68, 10, 9); g.fillRect(74, 68, 10, 9);          // cheeks
+    g.fillStyle = 'rgba(255,245,230,.18)'; g.fillRect(56, 40, 16, 10);                                   // forehead shine
+    // stubble / beard / moustache
+    if (o.stubble || o.beard) for (let k = 0; k < (o.beard ? 900 : 380); k++) { const x = 40 + rnd() * 48, y = 76 + rnd() * 30; if (fd(x) < 26) { g.fillStyle = `rgba(40,25,15,${o.beard ? 0.5 : 0.22})`; g.fillRect(x, y, 1, 1); } }
+    // face
+    if (o.wince) {
+      g.strokeStyle = 'rgba(30,15,10,.9)'; g.lineWidth = 2; g.beginPath();
+      g.moveTo(46, 52); g.lineTo(56, 56); g.moveTo(82, 52); g.lineTo(72, 56);
+      g.moveTo(47, 58); g.lineTo(55, 61); g.lineTo(47, 63); g.moveTo(81, 58); g.lineTo(73, 61); g.lineTo(81, 63); g.stroke();
+      g.fillStyle = '#3a1712'; g.fillRect(55, 82, 18, 6); g.fillStyle = '#efe9e2'; g.fillRect(56, 83, 16, 2);
+    } else {
+      g.fillStyle = shade(hair, 0.75); g.fillRect(46, 53, 11, 2); g.fillRect(71, 53, 11, 2);            // brows
+      [47, 73].forEach((ex) => {
+        g.fillStyle = '#efe9e2'; g.fillRect(ex, 58, 8, 3);
+        g.fillStyle = css(o.eyes || '#4a3020'); g.fillRect(ex + 2, 58, 4, 3);
+        g.fillStyle = '#0e0b0a'; g.fillRect(ex + 3, 59, 2, 1);
+        g.fillStyle = 'rgba(30,14,8,.8)'; g.fillRect(ex - 1, 57, 10, 1);
+        g.fillStyle = 'rgba(70,35,25,.28)'; g.fillRect(ex, 61, 8, 2);
+      });
+      g.fillStyle = css(o.lips || '#a8665a'); g.fillRect(57, 83, 14, 3);
+      g.fillStyle = 'rgba(50,18,12,.65)'; g.fillRect(57, 84, 14, 1);
+    }
+    g.fillStyle = 'rgba(80,38,20,.32)'; g.fillRect(66, 59, 2, 15); g.fillStyle = 'rgba(255,240,225,.28)'; g.fillRect(62, 61, 2, 11);   // nose
+    g.fillStyle = 'rgba(60,25,15,.6)'; g.fillRect(60, 75, 2, 1); g.fillRect(66, 75, 2, 1);
+    if (o.moustache) { g.fillStyle = shade(hair, 0.85); g.fillRect(53, 78, 22, 4); g.fillRect(52, 81, 4, 3); g.fillRect(72, 81, 4, 3); }
+    // hair
+    const fringe = o.bangs ? 51 : o.bald ? 30 : 37, back = o.long ? 128 : o.bun ? 92 : 86;
+    for (let x = 0; x < W; x++) {
+      const f = fd(x);
+      const hb = f < 20 ? fringe + (o.bangs ? (x % 3) : f * 0.15) : f < 40 ? fringe + (62 - fringe) * (f - 20) / 20 : f < 60 ? 62 + (back - 62) * (f - 40) / 20 : back;
+      const col = ((x - 64 + 256) % 256) < 128 ? hair2 : hair;
+      g.fillStyle = col; g.fillRect(x, 0, 1, hb);
+      for (let y = 0; y < hb; y += 2) if (rnd() < 0.4) { g.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '0,0,0'},${o.bald && y < 24 ? 0.3 : 0.13})`; g.fillRect(x, y, 1, 2 + rnd() * 5); }
+    }
+  });
+}
+// clothes: plain fabric with folds, and a few details on the front
+function clothTex(o) {
+  return pixTex(64, 64, (g, W, H) => {
+    const c = css(o.top); g.fillStyle = c; g.fillRect(0, 0, W, H);
+    for (let k = 0; k < 10; k++) { g.fillStyle = `rgba(0,0,0,${0.05 + rnd() * 0.09})`; g.fillRect(rnd() * W, 0, 1 + rnd() * 4, H); }
+    for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(255,255,255,${0.03 + rnd() * 0.05})`; g.fillRect(rnd() * W, 0, 1 + rnd() * 3, H); }
+    const kind = o.shirt;
+    if (kind === 'shirt') sideways(g, W, (x) => { g.fillStyle = shade(c, 0.6); g.beginPath(); g.moveTo(x - 11, 0); g.lineTo(x, 12); g.lineTo(x + 11, 0); g.fill(); g.fillStyle = shade(c, 1.25); g.fillRect(x - 1, 10, 2, H); g.fillStyle = '#e8e2da'; for (let y = 16; y < H; y += 11) g.fillRect(x - 1, y, 2, 2); });
+    if (kind === 'suit') sideways(g, W, (x) => { g.fillStyle = '#efece6'; g.beginPath(); g.moveTo(x - 9, 0); g.lineTo(x, 28); g.lineTo(x + 9, 0); g.fill(); g.fillStyle = shade(c, 0.7); g.fillRect(x - 14, 0, 5, 32); g.fillRect(x + 9, 0, 5, 32); g.fillStyle = '#1a1a1a'; g.fillRect(x - 1, 38, 2, 2); g.fillRect(x - 1, 50, 2, 2); });
+    if (kind === 'tee') sideways(g, W, (x) => { g.fillStyle = shade(c, 0.65); g.beginPath(); g.arc(x, -4, 10, 0, Math.PI); g.fill(); });
+    if (kind === 'turtleneck') for (let y = 0; y < 12; y += 2) { g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(0, y, W, 1); }
+    if (kind === 'leather') {
+      for (let k = 0; k < 14; k++) { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(rnd() * W, rnd() * H, 1, 6 + rnd() * 14); }
+      sideways(g, W, (x) => { g.fillStyle = '#b8b8b8'; g.fillRect(x - 6, 0, 1, H); g.fillStyle = '#2a2a2a'; g.fillRect(x - 14, 0, 6, 20); g.fillRect(x + 8, 0, 6, 20); g.fillStyle = '#ccc'; [10, 22, 34].forEach((y) => g.fillRect(x + 12, y, 2, 2)); });
+    }
+  });
+}
+function plainTex(color, grain = 16) {
+  return pixTex(32, 32, (g, W, H) => { g.fillStyle = css(color); g.fillRect(0, 0, W, H); for (let k = 0; k < 6; k++) { g.fillStyle = `rgba(0,0,0,${0.05 + rnd() * 0.08})`; g.fillRect(rnd() * W, 0, 1 + rnd() * 3, H); } }, grain);
+}
+function headGeo() {
+  const hg = new THREE.SphereGeometry(1, 12, 9), pa = hg.attributes.position;
+  for (let k = 0; k < pa.count; k++) {
+    let x = pa.getX(k), y = pa.getY(k), z = pa.getZ(k);
+    if (y < -0.15) x *= 1 - (-0.15 - y) * 0.4;           // narrower jaw
+    if (z > 0.35 && y > -0.55 && y < 0.55) z *= 0.92;     // flatter face
+    if (y < -0.35 && z > 0.2) z *= 1.06;                  // chin forward
+    pa.setXYZ(k, x * 0.1, y * 0.125, z * 0.112);
+  }
+  hg.computeVertexNormals(); return hg;
+}
+
+/* ---------- people: low-poly, smooth-shaded, painted faces (late-90s CD-ROM style) ---------- */
+function person(o) {
+  const p = new THREE.Group();
+  const M = (map, rough = 0.75) => new THREE.MeshStandardMaterial({ map, roughness: rough });
+  const skin = M(plainTex(o.skin, 8), 0.65), topM = M(clothTex(o), o.shirt === 'leather' ? 0.35 : 0.85), legsM = M(plainTex(o.legs)), shoeM = new THREE.MeshStandardMaterial({ color: css(o.shoes || '#2a1e16'), roughness: 0.4 });
+  const sleeveM = M(plainTex(o.top), o.shirt === 'leather' ? 0.35 : 0.85);
+  const seat = o.seat, hip = seat != null ? seat + 0.06 : 0.92;
+  const body = new THREE.Group(); body.position.y = hip; p.add(body);
+  const C = (rt, rb, h, mat, x, y, z, seg = 9) => { const m = cyl(rt, rb, h, mat, x, y, z, seg); return m; };
+  // torso, hips, neck
+  const torso = C(0.19, 0.155, 0.58, topM, 0, 0.3, 0, 10); torso.scale.z = 0.62; body.add(torso);
+  const hips = C(0.158, 0.15, 0.16, legsM, 0, 0.0, 0, 10); hips.scale.z = 0.72; body.add(hips);
+  body.add(C(0.05, 0.056, 0.1, o.shirt === 'turtleneck' ? topM : skin, 0, 0.62, 0, 8));
+  // head
+  const head = new THREE.Group(); head.position.y = 0.8; head.scale.setScalar(1.22); body.add(head);
+  const skull = new THREE.Mesh(headGeo(), M(headTex(o), 0.7)); head.add(skull);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.05, 4), skin); nose.rotation.x = Math.PI / 2 + 0.25; nose.position.set(0, -0.018, 0.112); head.add(nose);
+  [-1, 1].forEach((s) => head.add(box(0.018, 0.05, 0.034, skin, s * 0.1, 0.0, -0.005)));
+  if (o.long) { const hm = M(plainTex(o.hair, 22)); const lh = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.135, 0.34, 10, 1, true, Math.PI * 0.32, Math.PI * 1.36), hm); lh.material.side = THREE.DoubleSide; lh.position.set(0, -0.1, -0.01); head.add(lh); }
+  if (o.bun) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), M(plainTex(o.hair, 22))); b.position.set(0, 0.03, -0.125); head.add(b); }
+  if (o.glasses) { const fr = new THREE.MeshStandardMaterial({ color: 0x1a1410, roughness: 0.4 }); [-1, 1].forEach((s) => { const r = new THREE.Mesh(new THREE.TorusGeometry(0.023, 0.004, 4, 10), fr); r.position.set(s * 0.036, 0.022, 0.11); head.add(r); }); head.add(box(0.026, 0.005, 0.005, fr, 0, 0.026, 0.112)); }
+  // arms: shoulder → elbow → hand
+  const arm = (s) => {
+    const pv = new THREE.Group(); pv.position.set(s * 0.215, 0.53, 0); body.add(pv);
+    pv.add(new THREE.Mesh(new THREE.SphereGeometry(0.058, 8, 6), sleeveM));
+    pv.add(C(0.052, 0.045, 0.3, sleeveM, 0, -0.15, 0, 8));
+    const el = new THREE.Group(); el.position.y = -0.3; pv.add(el);
+    el.add(C(0.043, 0.034, 0.27, o.short ? skin : sleeveM, 0, -0.135, 0, 8));
+    const hand = new THREE.Group(); hand.position.y = -0.28; el.add(hand);
+    hand.add(box(0.034, 0.085, 0.07, skin, 0, -0.035, 0), box(0.028, 0.065, 0.064, skin, 0, -0.1, 0.002), box(0.022, 0.045, 0.02, skin, 0, -0.04, s * 0 + 0.045));
+    pv.rotation.z = s * 0.06;
+    return { pv, el };
+  };
+  const L = arm(-1), R = arm(1);
+  // legs: hip → knee → foot
+  const leg = (s) => {
+    const pv = new THREE.Group(); pv.position.set(s * 0.085, 0, 0); body.add(pv);
+    pv.add(C(0.078, 0.06, 0.45, legsM, 0, -0.225, 0, 8));
+    const kn = new THREE.Group(); kn.position.y = -0.45; pv.add(kn);
+    kn.add(C(0.058, 0.046, 0.42, legsM, 0, -0.21, 0, 8));
+    kn.add(box(0.1, 0.075, 0.26, shoeM, 0, -0.43, 0.05));
+    return { pv, kn };
+  };
+  const LL = leg(-1), LR = leg(1);
+  if (seat != null) {
+    [LL, LR].forEach((l) => { l.pv.rotation.x = -Math.PI / 2; l.kn.rotation.x = Math.PI / 2 - (hip < 0.5 ? Math.acos(Math.min(1, hip / 0.5)) : 0); });
+    // hands resting on the knees, or holding a notebook
+    [L, R].forEach((a) => { a.pv.rotation.x = -0.3; a.el.rotation.x = o.notebook ? -1.25 : -0.95; });
+    if (o.notebook) { body.add(box(0.2, 0.018, 0.27, MAT.white, 0, 0.1, 0.33)); body.add(box(0.2, 0.004, 0.27, flat(0x1a3a6a, 0.6), 0, 0.111, 0.33)); }
+  }
+  if (!o.noShadow) p.add(shadowBlob(0.8, 0.8, 0.22));
+  p.userData = { body, head, armL: L.pv, armR: R.pv, elbowL: L.el, elbowR: R.el, legL: LL, legR: LR, baseArm: R.pv.rotation.x, wave: 0, talk: 0, nod: 0, phase: rnd() * 6, still: false };
+  return p;
+}
+function animatePerson(p, t, dt) {
+  const u = p.userData;
+  u.wave = Math.max(0, u.wave - dt); u.talk = Math.max(0, u.talk - dt); u.nod = Math.max(0, u.nod - dt);
+  if (u.still) { u.head.rotation.set(0, 0, 0); u.body.scale.y = 1; return; }      // the cuck-room therapist does not move. at all.
+  u.body.scale.y = 1 + Math.sin(t * 2 + u.phase) * 0.004;
+  if (u.wave > 0) { u.armR.rotation.z = 2.5 + Math.sin(t * 10) * 0.3; u.armR.rotation.x = 0; }
+  else { u.armR.rotation.z += (0.06 - u.armR.rotation.z) * Math.min(1, dt * 6); u.armR.rotation.x += (u.baseArm - u.armR.rotation.x) * Math.min(1, dt * 6); }
+  u.head.rotation.x = u.nod > 0 ? Math.sin(u.nod * 11) * 0.14 : u.talk > 0 ? Math.sin(t * 8) * 0.03 : 0;
+  u.head.rotation.y = Math.sin(t * 0.4 + u.phase) * 0.05;
+}
+
+/* ---------- set dressing, in the same CD-ROM style ---------- */
+const zigzag = pixTex(64, 32, (g, W, H) => {
+  g.fillStyle = '#f1efe6'; g.fillRect(0, 0, W, H); g.strokeStyle = '#3d7a5c'; g.lineWidth = 2;
+  for (let y = 4; y < H; y += 7) { g.beginPath(); for (let x = 0; x <= W; x += 8) g.lineTo(x, y + (x / 8 % 2 ? 4 : 0)); g.stroke(); }
+});
+const woodFloor = pixTex(256, 256, (g, W, H) => {
+  for (let k = 0; k < 8; k++) { g.fillStyle = ['#c99a62', '#c4935a', '#cfa36c', '#c08e57'][k % 4]; g.fillRect(0, k * 32, W, 32); g.fillStyle = 'rgba(60,30,10,.25)'; g.fillRect(0, k * 32, W, 1); g.fillRect((k * 97) % W, k * 32, 1, 32); }
+  for (let k = 0; k < 400; k++) { g.fillStyle = `rgba(90,50,20,${rnd() * 0.12})`; g.fillRect(rnd() * W, rnd() * H, 6 + rnd() * 30, 1); }
+}, 8);
+woodFloor.wrapS = woodFloor.wrapT = THREE.RepeatWrapping; woodFloor.repeat.set(4, 4);
+const pineTex = pixTex(64, 64, (g, W, H) => { g.fillStyle = '#d9a75e'; g.fillRect(0, 0, W, H); for (let k = 0; k < 30; k++) { g.fillStyle = `rgba(150,80,25,${0.1 + rnd() * 0.15})`; g.fillRect(0, rnd() * H, W, 1); } }, 8);
+const skyTex = canvasTex(512, 288, (g, W, H) => {
+  const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#3f72d6'); gr.addColorStop(1, '#b9cff2'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,255,255,.5)'; [[380, 40, 70], [450, 70, 40], [300, 25, 30]].forEach(([x, y, w]) => { g.beginPath(); g.ellipse(x, y, w, 8, 0, 0, Math.PI * 2); g.fill(); });
+  // a curved, banded late-modernist building off to the left
+  for (let k = 0; k < 7; k++) {
+    const y = 40 + k * 36;
+    const band = (y0, h, fill) => { g.fillStyle = fill; g.beginPath(); g.moveTo(-10, y0); g.quadraticCurveTo(160, y0 + 30, 290, y0 + 4); g.lineTo(290, y0 + 4 + h); g.quadraticCurveTo(160, y0 + 30 + h, -10, y0 + h); g.closePath(); g.fill(); };
+    band(y, 17, '#ece4d4');
+    const gl = g.createLinearGradient(0, y + 17, 290, y + 17); gl.addColorStop(0, '#7fa2d9'); gl.addColorStop(0.6, '#d6e4f6'); gl.addColorStop(1, '#8fb0e0');
+    band(y + 17, 19, gl);
+  }
+  g.fillStyle = 'rgba(80,90,110,.25)'; for (let x = 10; x < 290; x += 22) g.fillRect(x, 40, 1, 250);
+  g.fillStyle = '#b07a48'; g.fillRect(0, H - 20, W, 20);                                     // the balcony rail below the window
+});
+function armchair() {                    // pine frame, aubergine cushions
+  const g = new THREE.Group(), pine = MAT.pine, cush = MAT.cushion;
+  [-0.34, 0.34].forEach((x) => g.add(box(0.06, 0.62, 0.06, pine, x, 0.31, 0.28), box(0.06, 0.84, 0.06, pine, x, 0.42, -0.3), box(0.08, 0.05, 0.72, pine, x, 0.64, 0)));
+  g.add(box(0.66, 0.05, 0.05, pine, 0, 0.22, 0.28), box(0.66, 0.05, 0.05, pine, 0, 0.22, -0.3), box(0.66, 0.06, 0.05, pine, 0, 0.82, -0.3));
+  g.add(box(0.6, 0.15, 0.6, cush, 0, 0.36, 0), box(0.6, 0.5, 0.13, cush, 0, 0.66, -0.25));
+  return g;
+}
+function succulent(s = 1) {
+  const g = new THREE.Group();
+  g.add(cyl(0.07, 0.055, 0.11, MAT.zig, 0, 0.055, 0, 12));
+  for (let k = 0; k < 12; k++) {
+    const a = k * 2.4, r = k < 6 ? 0.03 : 0.012, lf = new THREE.Mesh(new THREE.ConeGeometry(0.02, k < 6 ? 0.1 : 0.08, 4), MAT.succ);
+    lf.position.set(Math.cos(a) * r, 0.14, Math.sin(a) * r); lf.rotation.set(Math.sin(a) * (k < 6 ? 0.7 : 0.3), 0, -Math.cos(a) * (k < 6 ? 0.7 : 0.3)); g.add(lf);
+  }
+  g.scale.setScalar(s); return g;
+}
+function coffeeTable() {                 // pine table with a moka pot, coffee, a corded phone and a succulent
+  const g = new THREE.Group();
+  g.add(box(0.9, 0.045, 0.55, MAT.pine, 0, 0.46, 0));
+  [[-0.4, -0.23], [0.4, -0.23], [-0.4, 0.23], [0.4, 0.23]].forEach(([x, z]) => g.add(box(0.045, 0.44, 0.045, MAT.pine, x, 0.22, z)));
+  const moka = new THREE.Group();
+  moka.add(cyl(0.085, 0.085, 0.012, MAT.cork, 0, 0.006, 0, 16), cyl(0.045, 0.055, 0.09, MAT.alu, 0, 0.057, 0, 8), cyl(0.052, 0.04, 0.02, MAT.alu, 0, 0.11, 0, 8),
+           cyl(0.038, 0.05, 0.08, MAT.alu, 0, 0.16, 0, 8), cyl(0.04, 0.038, 0.01, MAT.alu, 0, 0.205, 0, 8), cyl(0.011, 0.011, 0.025, MAT.black, 0, 0.22, 0, 6), box(0.014, 0.07, 0.03, MAT.black, 0.065, 0.15, 0));
+  moka.position.set(-0.27, 0.483, -0.06); g.add(moka);
+  g.add(cyl(0.07, 0.07, 0.008, MAT.china, 0.22, 0.487, 0.12, 20), cyl(0.043, 0.032, 0.062, MAT.china, 0.22, 0.522, 0.12, 16), cyl(0.039, 0.039, 0.004, MAT.coffee, 0.22, 0.55, 0.12, 16));
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.005, 5, 10, Math.PI * 1.2), MAT.china); handle.position.set(0.267, 0.525, 0.12); handle.rotation.z = -Math.PI / 2 - 0.3; g.add(handle);
+  g.add(box(0.17, 0.045, 0.21, MAT.black, 0.03, 0.505, -0.1), box(0.05, 0.035, 0.2, MAT.black, -0.06, 0.545, -0.1));
+  for (let k = 0; k < 7; k++) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0035, 4, 8), MAT.black); c.position.set(0.1 + k * 0.022, 0.49, -0.02 + Math.sin(k) * 0.02); c.rotation.y = Math.PI / 2; g.add(c); }
+  const s = succulent(0.85); s.position.set(-0.34, 0.483, 0.16); g.add(s);
+  return g;
+}
+function windowWall() {                  // a window onto a sunny modernist balcony, with vertical blinds
+  const g = new THREE.Group(), W = 3.4, H = 1.85, y0 = 0.85;
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: skyTex, toneMapped: false })); sky.position.set(0, y0 + H / 2, 0.01); g.add(sky);
+  g.add(box(W + 0.14, 0.06, 0.14, MAT.white, 0, y0 - 0.03, 0.06), box(W + 0.14, 0.06, 0.08, MAT.white, 0, y0 + H + 0.03, 0.04),
+        box(0.06, H, 0.08, MAT.white, -W / 2 - 0.03, y0 + H / 2, 0.04), box(0.06, H, 0.08, MAT.white, W / 2 + 0.03, y0 + H / 2, 0.04), box(0.04, H, 0.06, MAT.white, 0, y0 + H / 2, 0.03));
+  for (let k = 0; k < 15; k++) { const sl = box(0.19, H + 0.12, 0.006, MAT.blind, -W / 2 + 0.25 + k * (W - 0.4) / 14, y0 + H / 2 + 0.02, 0.16); sl.rotation.y = 1.05 + Math.sin(k * 1.7) * 0.08; g.add(sl); }
+  g.add(box(W + 0.1, 0.05, 0.07, MAT.white, 0, y0 + H + 0.1, 0.16));
+  return g;
+}
+function crtDesk() {                     // an empty front desk: beige CRT, keyboard, black office chair
+  const g = new THREE.Group();
+  g.add(box(1.5, 0.05, 0.75, MAT.white, 0, 0.74, 0)); [[-0.7, -0.33], [0.7, -0.33], [-0.7, 0.33], [0.7, 0.33]].forEach(([x, z]) => g.add(box(0.04, 0.72, 0.04, MAT.metal, x, 0.36, z)));
+  const scr = canvasTex(128, 96, (c, W, H) => { c.fillStyle = '#d7d9dc'; c.fillRect(0, 0, W, H); c.fillStyle = '#1f3f8f'; c.fillRect(6, 6, W - 12, 8); c.fillStyle = '#fff'; c.fillRect(6, 14, W - 12, H - 20); c.fillStyle = '#444'; c.fillRect(14, 22, 30, 56); c.fillStyle = '#9fbf7a'; c.fillRect(52, 22, 62, 40); c.fillStyle = '#bbb'; for (let y = 66; y < 82; y += 5) c.fillRect(52, y, 50, 2); });
+  g.add(box(0.42, 0.36, 0.38, MAT.beige, 0.1, 0.96, -0.12), box(0.3, 0.27, 0.22, MAT.beige, 0.1, 0.95, -0.4), box(0.22, 0.04, 0.2, MAT.beige, 0.1, 0.785, -0.12));
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(0.33, 0.26), new THREE.MeshBasicMaterial({ map: scr, toneMapped: false })); s.position.set(0.1, 0.97, 0.072); g.add(s);
+  g.add(box(0.46, 0.025, 0.16, MAT.beige, 0.05, 0.775, 0.2));
+  const ch = new THREE.Group(); ch.add(box(0.48, 0.07, 0.46, MAT.black, 0, 0.48, 0), box(0.46, 0.55, 0.07, MAT.black, 0, 0.82, 0.22), cyl(0.025, 0.025, 0.4, MAT.metal, 0, 0.25, 0, 8));
+  for (let k = 0; k < 5; k++) { const leg = box(0.3, 0.03, 0.04, MAT.black, 0, 0.04, 0); leg.rotation.y = k * 1.256; leg.translateX(0.15); ch.add(leg); }
+  ch.position.set(0.1, 0, 0.75); ch.rotation.y = 0.4; g.add(ch);
+  return g;
+}
+Object.assign(MAT, {
+  pine: new THREE.MeshStandardMaterial({ map: pineTex, roughness: 0.5 }), cushion: flat(0x3b2531, 0.95), alu: flat(0xc4c7cb, 0.3, 0.85),
+  china: flat(0xf7f6f2, 0.25), coffee: flat(0x24130a, 0.15), cork: flat(0x8a6440, 1), succ: flat(0x93b08c, 0.8),
+  zig: new THREE.MeshStandardMaterial({ map: zigzag, roughness: 0.6 }), beige: flat(0xd9d0bb, 0.7),
+  blind: new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.6, transparent: true, opacity: 0.62, side: THREE.DoubleSide }),
+  roomFloor: new THREE.MeshStandardMaterial({ map: woodFloor, roughness: 0.55 }),
+});
+
 /* ---------- simple furniture ---------- */
-function armchair() {
-  const g = new THREE.Group();
-  g.add(box(0.8, 0.18, 0.75, MAT.fabric, 0, 0.42, 0.02), box(0.8, 0.62, 0.16, MAT.fabric, 0, 0.76, -0.32),
-        box(0.14, 0.3, 0.75, MAT.fabric, -0.36, 0.6, 0), box(0.14, 0.3, 0.75, MAT.fabric, 0.36, 0.6, 0));
-  [[-0.32, -0.28], [0.32, -0.28], [-0.32, 0.3], [0.32, 0.3]].forEach(([x, z]) => g.add(cyl(0.025, 0.018, 0.34, MAT.wood, x, 0.17, z, 8)));
-  return g;
-}
-function sideTable() {
-  const g = new THREE.Group();
-  g.add(cyl(0.25, 0.25, 0.03, MAT.black, 0, 0.55, 0, 24), cyl(0.025, 0.025, 0.55, MAT.black, 0, 0.275, 0, 8), box(0.22, 0.1, 0.12, MAT.white, 0, 0.62, 0));
-  return g;
-}
 function floorLamp() {
   const g = new THREE.Group();
   g.add(cyl(0.012, 0.012, 1.5, MAT.metal, 0, 0.75, 0, 8), cyl(0.15, 0.15, 0.03, MAT.black, 0, 0.015, 0, 20));
@@ -205,11 +434,7 @@ function floorLamp() {
   const l = new THREE.PointLight(0xffe0b8, 1.3, 7, 1.6); l.position.y = 1.45; g.add(l);
   return g;
 }
-function plant() {
-  const g = new THREE.Group(); g.add(cyl(0.18, 0.14, 0.36, MAT.pot, 0, 0.18, 0, 16));
-  for (let k = 0; k < 6; k++) { const s = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17 + rnd() * 0.1, 0), MAT.leaf); s.position.set((rnd() - .5) * .3, 0.55 + rnd() * .55, (rnd() - .5) * .3); g.add(s); }
-  return g;
-}
+function plant() { return succulent(2.4); }
 function bed() {
   const g = new THREE.Group();
   g.add(box(1.7, 0.35, 2.1, MAT.fabric, 0, 0.2, 0), box(1.66, 0.18, 2.0, MAT.white, 0, 0.45, 0.03), box(1.7, 1.0, 0.12, MAT.fabric, 0, 0.55, -1.05),
@@ -226,60 +451,6 @@ function clock() {
 }
 
 /* ---------- people: plain, deadpan, low-poly ---------- */
-function faceTex(o) {
-  return canvasTex(128, 160, (g, w, h) => {
-    g.fillStyle = o.skin; g.fillRect(0, 0, w, h);
-    g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, h * .78, w, h * .22);
-    g.fillStyle = '#2b1d16'; g.fillRect(30, 60, 20, 5); g.fillRect(78, 60, 20, 5);
-    g.fillStyle = '#f3efe8'; g.fillRect(32, 72, 16, 8); g.fillRect(80, 72, 16, 8);
-    g.fillStyle = '#1d1712'; g.fillRect(38, 72, 7, 8); g.fillRect(84, 72, 7, 8);
-    g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(60, 82, 8, 26);
-    g.fillStyle = '#7a4a3a'; g.fillRect(48, 120, 32, 4);
-    if (o.beard) { g.fillStyle = o.beard; g.fillRect(24, 112, 80, 48); g.fillStyle = o.skin; g.fillRect(46, 116, 36, 12); g.fillStyle = '#7a4a3a'; g.fillRect(48, 120, 32, 4); }
-    if (o.wince) {                                        // eyes squeezed shut, teeth gritted
-      g.fillStyle = o.skin; g.fillRect(26, 54, 76, 30); g.fillRect(40, 110, 48, 22);
-      g.strokeStyle = '#1d1712'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath();
-      g.moveTo(30, 54); g.lineTo(50, 63); g.moveTo(98, 54); g.lineTo(78, 63);
-      g.moveTo(32, 68); g.lineTo(46, 75); g.lineTo(32, 82); g.moveTo(96, 68); g.lineTo(82, 75); g.lineTo(96, 82); g.stroke();
-      g.fillStyle = '#3a1712'; g.fillRect(44, 112, 40, 16); g.fillStyle = '#f3efe8'; g.fillRect(46, 114, 36, 6);
-    }
-  });
-}
-function person(o) {
-  const p = new THREE.Group(), skin = flat(o.skin, 0.8), top = flat(o.top, 0.95), legsM = flat(o.legs, 0.95), shoe = flat(o.shoes || 0x3a2a20, 0.6), hair = flat(o.hair, 0.9);
-  const seat = o.seat, hip = seat != null ? seat + 0.06 : 0.92;
-  const body = new THREE.Group(); body.position.y = hip; p.add(body);
-  [-0.1, 0.1].forEach((x) => {
-    if (seat != null) body.add(box(0.17, 0.16, 0.5, legsM, x, 0, 0.22), box(0.15, seat, 0.15, legsM, x, -seat / 2, 0.44), box(0.15, 0.07, 0.28, shoe, x, -seat + 0.035, 0.49));
-    else body.add(box(0.16, 0.88, 0.17, legsM, x, -0.46, 0), box(0.15, 0.07, 0.28, shoe, x, -0.885, 0.05));
-  });
-  body.add(box(0.44, 0.62, 0.24, top, 0, 0.33, 0));
-  const arm = (s) => { const pv = new THREE.Group(); pv.position.set(s * 0.28, 0.6, 0); pv.add(box(0.12, 0.6, 0.13, top, 0, -0.29, 0), box(0.1, 0.12, 0.1, skin, 0, -0.64, 0)); body.add(pv); return pv; };
-  const armL = arm(-1), armR = arm(1);
-  body.add(box(0.12, 0.08, 0.12, skin, 0, 0.67, 0));
-  const head = new THREE.Group(); head.position.y = 0.84; body.add(head);
-  head.add(box(0.22, 0.27, 0.24, skin));
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.27), new THREE.MeshStandardMaterial({ map: faceTex(o), roughness: 0.85 })); face.position.z = 0.121; head.add(face);
-  head.add(box(0.24, 0.07, 0.26, hair, 0, 0.15, -0.01), box(0.24, 0.2, 0.06, hair, 0, 0.05, -0.11));
-  if (o.long) head.add(box(0.26, 0.34, 0.08, hair, 0, -0.06, -0.1));
-  if (o.glasses) { const fr = flat(0x111111, 0.4); head.add(box(0.07, 0.04, 0.01, fr, -0.05, 0.03, 0.128), box(0.07, 0.04, 0.01, fr, 0.05, 0.03, 0.128), box(0.03, 0.01, 0.01, fr, 0, 0.04, 0.128)); }
-  if (o.notebook) { body.add(box(0.2, 0.025, 0.28, MAT.white, 0, 0.14, 0.38)); armL.rotation.x = armR.rotation.x = -0.95; }
-  if (o.headset) head.add(box(0.26, 0.02, 0.02, MAT.black, 0, 0.16, 0), box(0.02, 0.02, 0.12, MAT.black, 0.12, -0.06, 0.07));
-  if (!o.noShadow) p.add(shadowBlob(0.8, 0.8, 0.22));
-  p.userData = { body, head, armL, armR, baseArm: armR.rotation.x, wave: 0, talk: 0, nod: 0, phase: rnd() * 6, still: false };
-  return p;
-}
-function animatePerson(p, t, dt) {
-  const u = p.userData;
-  u.wave = Math.max(0, u.wave - dt); u.talk = Math.max(0, u.talk - dt); u.nod = Math.max(0, u.nod - dt);
-  if (u.still) { u.head.rotation.set(0, 0, 0); u.body.scale.y = 1; return; }      // the cuck-room therapist does not move. at all.
-  u.body.scale.y = 1 + Math.sin(t * 2 + u.phase) * 0.004;
-  if (u.wave > 0) { u.armR.rotation.z = 2.5 + Math.sin(t * 10) * 0.3; u.armR.rotation.x = 0; }
-  else { u.armR.rotation.z *= 1 - Math.min(1, dt * 6); u.armR.rotation.x += (u.baseArm - u.armR.rotation.x) * Math.min(1, dt * 6); }
-  u.head.rotation.x = u.nod > 0 ? Math.sin(u.nod * 11) * 0.14 : u.talk > 0 ? Math.sin(t * 8) * 0.03 : 0;
-  u.head.rotation.y = Math.sin(t * 0.4 + u.phase) * 0.05;
-}
-
 /* ---------- door plaque: room number, chair name (wrapped), discomfort level ---------- */
 function doorPlaque(i, r) {
   const W = 0.9, H = 0.7;
@@ -308,7 +479,7 @@ function buildClinic(scene) {
   };
   floor(-OUT, OUT, RECEP_BACK, FRONT, MAT.floor);
   floor(-CORR, CORR, END, RECEP_BACK, MAT.corridor);
-  roomInfo.forEach((r) => floor(r.side < 0 ? -OUT : CORR, r.side < 0 ? -CORR : OUT, r.zc - 4, r.zc + 4, MAT.floor));
+  roomInfo.forEach((r) => floor(r.side < 0 ? -OUT : CORR, r.side < 0 ? -CORR : OUT, r.zc - 4, r.zc + 4, MAT.roomFloor));
   root.add(box(0.12, 0.012, RECEP_BACK - END, MAT.yellow, 0, 0.006, (RECEP_BACK + END) / 2));       // yellow line down the corridor
   const wall = (x1, z1, x2, z2, gaps = [], mat = MAT.wall) => {
     const alongX = Math.abs(x2 - x1) > Math.abs(z2 - z1);
@@ -329,23 +500,26 @@ function buildClinic(scene) {
   const s = sign([['Therapy chair simulator', 0.27], ['6 rooms · 6 chairs · pick a door', 0.12, '400']], 4.0, 1.2); s.position.set(-5.0, 1.8, RECEP_BACK + 0.09); root.add(s);
   const bench = new THREE.Group(); bench.add(box(2.4, 0.08, 0.5, MAT.black, 0, 0.45, 0)); [-1.1, 1.1].forEach((x) => bench.add(box(0.06, 0.45, 0.45, MAT.metal, x, 0.225, 0)));
   bench.position.set(-5.2, 0, 7.6); root.add(bench);
+  const desk = crtDesk(); desk.position.set(3.8, 0, 5.4); root.add(desk);
   [[-7.3, 8.6], [7.3, 3.7]].forEach(([x, z]) => { const p = plant(); p.position.set(x, 0, z); p.scale.setScalar(1.2); root.add(p); });
   const rl = new THREE.PointLight(0xfff4e4, 1.6, 14, 1.4); rl.position.set(0, 3, 6); root.add(rl);
   for (let z = 1; z > END; z -= 6) { const l = new THREE.PointLight(0xfff2e0, 1.0, 8, 1.6); l.position.set(0, 3, z); root.add(l); }
 
   const looks = [
-    { skin: '#d9a77f', hair: 0x3b2618, top: 0x3b2c24, legs: 0x26262b, glasses: true, beard: '#3b2618' },
-    { skin: '#b98260', hair: 0x1a1210, top: 0x4a4a4f, legs: 0x26262b, glasses: true, long: true },
-    { skin: '#d9a77f', hair: 0x3b2618, top: 0x3b2c24, legs: 0x26262b, glasses: true, beard: '#3b2618' },
-    { skin: '#8d5b3e', hair: 0x111111, top: 0x2c3a2c, legs: 0x26262b, glasses: true },
-    { skin: '#e2b48f', hair: 0x6b4428, top: 0x2f3440, legs: 0x26262b, glasses: true, long: true },
-    { skin: '#d9a77f', hair: 0x3b2618, top: 0x3b2c24, legs: 0x26262b, glasses: true, beard: '#3b2618' },
+    { skin: '#d9a684', hair: '#c9c4bc', top: '#6e1f2c', legs: '#77746e', moustache: true, bald: true, eyes: '#5a6a7a', short: true, shirt: 'shirt' },        // grey moustache, maroon short sleeves
+    { skin: '#f0cdb4', hair: '#a8401e', top: '#2e8a86', legs: '#2a2a33', lips: '#c0645a', long: true, eyes: '#3a6a4a', shirt: 'tee' },                       // red hair, teal top
+    { skin: '#e2b490', hair: '#8a5a32', top: '#1c1c22', legs: '#2a2a30', moustache: true, stubble: true, eyes: '#4a6aa0', shirt: 'turtleneck' },             // moustache, black turtleneck
+    { skin: '#f2dccd', hair: '#121014', top: '#141414', legs: '#16161a', lips: '#4a1020', bangs: true, long: true, eyes: '#2a2a2a', shirt: 'leather' },      // goth, leather jacket
+    { skin: '#e8c0a0', hair: '#5a3a22', top: '#6a4a30', legs: '#5a3e28', lips: '#b0645a', bun: true, glasses: true, shirt: 'suit' },                          // brown suit, hair tied back
+    { skin: '#e9c7ad', hair: '#1a1a1a', hair2: '#4fb36a', top: '#232323', legs: '#2c2c30', bangs: true, eyes: '#4a3a2a', shirt: 'tee' },                      // split-dye green/black
   ];
   const doors = [];
   const rooms = roomInfo.map((r, i) => {
     const g = new THREE.Group(); root.add(g);
     const rot = r.side < 0 ? Math.PI / 2 : -Math.PI / 2;
     g.add(box(0.03, WALL_H, 7.85, flat(r.wall, 0.9), r.side * (OUT - T / 2 - 0.02), WALL_H / 2, r.zc));
+    const win = windowWall(); win.position.set(r.side * (OUT - T / 2 - 0.05), 0, r.zc); win.rotation.y = rot; g.add(win);
+    const wl = new THREE.PointLight(0xdfe9ff, 0.9, 6, 1.5); wl.position.set(r.side * (OUT - 1.2), 1.8, r.zc); g.add(wl);
     // the door: swings open into the room as you get close. The chair's name is on it.
     const pivot = new THREE.Group(); pivot.position.set(r.side * CORR, 0, r.doorZ + DOOR_W / 2); root.add(pivot);
     const panel = box(0.06, DOOR_H - 0.02, DOOR_W - 0.04, MAT.black, 0, DOOR_H / 2, -DOOR_W / 2); pivot.add(panel);
@@ -355,7 +529,7 @@ function buildClinic(scene) {
     pivot.traverse((o) => { if (o.isMesh) o.userData.door = i; });
     doors.push({ pivot, side: r.side, i, open: 0, at: V(r.side * CORR, 0, r.doorZ) });
     const pairZ = r.zc - 1.0;
-    let patient = V(r.cx + r.side * 1.25, 0, pairZ), seat = V(r.cx - r.side * 1.0, 0, pairZ + 0.2), seatH = 0.47, chairLook;
+    let patient = V(r.cx + r.side * 1.25, 0, pairZ), seat = V(r.cx - r.side * 1.0, 0, pairZ + 0.2), seatH = 0.44, chairLook;
     if (r.scene === 'bed') {
       const b = bed(); b.position.set(r.cx + r.side * 0.9, 0, pairZ); b.rotation.y = rot; g.add(b);
       patient = V(r.cx - r.side * 1.25, 0, pairZ + 0.3); seat = V(r.cx + r.side * 0.45, 0, pairZ); seatH = 0.54; chairLook = b.position.clone();
@@ -363,7 +537,7 @@ function buildClinic(scene) {
       patient = V(r.cx + r.side * 0.3, 0, pairZ); chairLook = V(r.side * CORR, 0, r.zc + 3); seat = null;   // therapist added once the stool loads
     } else {
       const a = armchair(); a.position.copy(seat); a.lookAt(patient.x, 0, patient.z); g.add(a);
-      const st = sideTable(); st.position.set(seat.x, 0, seat.z - 0.85); g.add(st);
+      const st = coffeeTable(); st.position.set(seat.x + (patient.x - seat.x) * 0.3, 0, seat.z - 0.95); g.add(st);
       chairLook = seat.clone();
     }
     let therapist = null;
@@ -402,14 +576,14 @@ function placeChair(scene, room) {
 
 /* ---------- you: your own arms and legs, drawn on top of the view ---------- */
 function makeMe() {
-  const skin = flat('#e0b08c', 0.8), sleeve = flat(0x1b1b1b, 0.95), trousers = flat(0x55524c, 0.95), shoe = flat(0x161616, 0.6);
+  const skin = flat('#e3b08c', 0.55), sleeve = flat(0x1b1b1b, 0.95), trousers = flat(0x55524c, 0.95), shoe = flat(0x161616, 0.6);
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const arm = (s) => {                                   // origin = wrist; the sleeve runs back towards you, the hand points away
     const g = new THREE.Group();
     g.add(box(0.085, 0.085, 0.55, sleeve, 0, 0, 0.31), box(0.095, 0.095, 0.035, sleeve, 0, 0, 0.04),
           box(0.05, 0.04, 0.04, skin, 0, 0, 0.005), box(0.072, 0.026, 0.08, skin, 0, 0, -0.045));
-    for (let f = 0; f < 4; f++) { const fg = box(0.015, 0.019, 0.062 - Math.abs(f - 1.5) * 0.008, skin, (-0.027 + f * 0.018) * -s, -0.006, -0.112); fg.rotation.x = -0.25; g.add(fg); }
-    const th = box(0.02, 0.02, 0.055, skin, -s * 0.043, 0.002, -0.035); th.rotation.y = s * 0.5; g.add(th);
+    for (let f = 0; f < 4; f++) { const Lf = 0.05 - Math.abs(f - 1.5) * 0.008, fg = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, Lf, 3, 7), skin); fg.rotation.x = Math.PI / 2 - 0.22; fg.position.set((-0.027 + f * 0.018) * -s, -0.008, -0.09 - Lf / 2); g.add(fg); }
+    const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.01, 0.04, 3, 7), skin); th.rotation.set(Math.PI / 2, 0, 0); th.rotation.y = s * 0.55; th.position.set(-s * 0.045, 0.002, -0.045); g.add(th);
     body.add(g); return g;
   };
   const leg = (s) => {                                   // origin = knee; the thigh runs back towards you, the shin hangs down
@@ -460,7 +634,7 @@ function Clinic(el) {
       <div class="kcl-log" aria-live="polite"></div>
       <div class="kcl-extra"></div>
       <form class="kcl-talk"><input type="text" placeholder="type to talk…" autocomplete="off" spellcheck="false" maxlength="240" aria-label="Talk to the therapist"></form>
-      <div class="kcl-dlg-actions"><button class="kcl-act ghost kcl-standup" type="button">stand up&ensp;<kbd>esc</kbd></button></div>
+      <div class="kcl-dlg-actions"><button class="kcl-act ghost kcl-standup" type="button">stand up&ensp;<kbd>S</kbd></button></div>
     </div>
     <div class="kcl-hint"></div>
     <div class="kcl-loading"><span>loading…</span></div>`;
@@ -585,7 +759,7 @@ function Clinic(el) {
     $room.textContent = `Room ${pad(i + 1)} · ${ROOMS[i].name}`;
     $log.innerHTML = ''; $extra.innerHTML = ''; $input.value = '';
     dlg.classList.add('on');
-    if (finePointer) setTimeout(() => $input.focus({ preventScroll: true }), 350);
+    $input.placeholder = finePointer ? 'press enter to talk…' : 'tap to talk…';
   }
   function closeSession() { session = null; dlg.classList.remove('on'); $input.blur(); }
   function respond(text) {
@@ -603,7 +777,9 @@ function Clinic(el) {
     e.preventDefault(); const text = $input.value.trim(); if (!text || !session) return;
     addLine('you', text); $input.value = ''; respond(text);
   });
-  $input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); $input.blur(); getUp(); } });
+  $input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); $input.blur(); } });
+  $input.addEventListener('focus', () => { $input.placeholder = 'type, then enter · esc to stop typing'; });
+  $input.addEventListener('blur', () => { $input.placeholder = finePointer ? 'press enter to talk…' : 'tap to talk…'; });
   dlg.querySelector('.kcl-standup').addEventListener('click', (e) => { e.stopPropagation(); getUp(); });
   $prompt.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); if (inRoom >= 0) sit(inRoom); });
 
@@ -649,7 +825,7 @@ function Clinic(el) {
         roll = 0.12; pitch -= 0.12; seatPitch = pitch; shake = 0.7;
         think('wait. i’m stuck.', 3000);
         el.classList.add('kcl-stuck');
-        $extra.innerHTML = '<button class="kcl-escape" type="button">press <b>esc</b> to get out</button>';
+        $extra.innerHTML = '<button class="kcl-escape" type="button">press <b>S</b> to wriggle out</button>';
         effect = { escape: () => {
           el.classList.remove('kcl-stuck'); shake = 1.2; think('…free.', 1800); roll = 0; $extra.innerHTML = '';
           later(600, () => stand(i, 'We’ll call that progress.'));
@@ -675,7 +851,7 @@ function Clinic(el) {
       if (id === 'spiky') { bleed = 1 - meter.hp / 100; $blood.style.setProperty('--b', String(bleed)); shake = Math.max(shake, 0.15); }
       if (meter.hp <= 30) {
         if (!meter.alerted) { meter.alerted = true; el.classList.add('kcl-alarm'); $alert.querySelector('b').textContent = `${cfg.alert[0]} ${cfg.alert[0]}`; shake = 0.6; }
-        $alert.querySelector('span').textContent = `${cfg.alert[1]} · ${Math.ceil(meter.hp / rate)}`;
+        $alert.querySelector('span').innerHTML = `${esc(cfg.alert[1])} <kbd>S</kbd> ${Math.ceil(meter.hp / rate)}`;
         shake = Math.max(shake, 0.25);
       }
       if (meter.hp <= 0) giveOut(i);
@@ -707,7 +883,7 @@ function Clinic(el) {
   // the replay: cut to the therapist's eyes, looking at you on the floor
   function makeYou(kind) {
     const seat = kind === 'curl' ? 0.45 : kind === 'stuck' ? 0.3 : null;
-    const p = person({ skin: '#e0b08c', hair: 0x2a1c14, top: 0x1b1b1b, legs: 0x55524c, shoes: 0x161616, wince: true, noShadow: true, seat });
+    const p = person({ skin: '#e3b08c', hair: '#2a1c14', top: '#1b1b1b', legs: '#55524c', shoes: '#161616', wince: true, noShadow: true, seat, shirt: 'tee' });
     const lier = new THREE.Group(), roller = new THREE.Group(); lier.add(roller); roller.add(p);
     return { p, lier, roller };
   }
@@ -920,6 +1096,8 @@ function Clinic(el) {
     if (locked) return;
     if (k === 'escape') { if (mode === 'seated') { e.preventDefault(); getUp(); } return; }
     if (k === 's' && !e.repeat && mode === 'walk' && inRoom >= 0) { e.preventDefault(); sit(inRoom); return; }
+    if (k === 's' && !e.repeat && mode === 'seated') { e.preventDefault(); getUp(); return; }
+    if (k === 'enter' && mode === 'seated' && session) { e.preventDefault(); $input.focus({ preventScroll: true }); return; }
     if (mode === 'walk' && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { keys[k] = true; e.preventDefault(); }
   });
   addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
