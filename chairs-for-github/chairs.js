@@ -335,8 +335,7 @@ function Pop(onChange) {
       <div class="kc-title"><h2 class="kc-name"></h2><div class="kc-title-level"></div></div>
     </div>
     <button class="kc-next-link"><svg class="kc-bubble" aria-hidden="true"></svg>
-      <span class="kc-next-a">Not the chair for the occasion?</span>
-      <span class="kc-next-b">Check out<br>the next one <i>→</i></span></button>`;
+      <span class="kc-next-t">Not the chair for the occasion? Check out the next one</span></button>`;
   document.body.appendChild(el);
   const canvas = el.querySelector('canvas'), card = el.querySelector('.kc-card');
   el.addEventListener('scroll', () => { el.scrollTop = 0; el.scrollLeft = 0; });   // never let the layer itself scroll
