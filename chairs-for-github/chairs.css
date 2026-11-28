@@ -81,16 +81,39 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 .kc-pop:not(.kc-out) .kc-stage { transition: transform .75s cubic-bezier(.2,.8,.25,1); }
 .kc-instant .kc-stage { transition: none !important; }
 
-/* the photo slides up over the universe */
+/* the photos: a column on the centre line. Frame 1: the studio photo peeks up from the bottom.
+   Frame 2: studio photo centred (in-use photo peeking). Frame 3: in-use photo centred. */
+.kc-pop { --cw: min(48vw, 860px, 110vh); --ch: calc(var(--cw) * 0.5998); --gap: 6vh; }
+.kc-cards {
+  position: absolute; left: 50%; top: calc(50% - var(--ch) / 2); width: var(--cw); margin-left: calc(var(--cw) / -2); z-index: 2;
+  display: flex; flex-direction: column; gap: var(--gap);
+  transform: translateY(calc(38vh + var(--ch) / 2)); opacity: 0;
+  transition: transform 1s cubic-bezier(.65,0,.25,1), opacity .5s;
+}
+.kc-pop.ready .kc-cards { opacity: 1; transition: transform 1s cubic-bezier(.65,0,.25,1), opacity .8s .5s; }
+.kc-pop.kc-p2 .kc-cards { transform: translateY(0); }
+.kc-pop.kc-pg2 .kc-cards { transform: translateY(calc(-1 * (var(--ch) + var(--gap)))); }
 .kc-card {
-  position: absolute; left: 50%; top: 50%; z-index: 2; margin: 0;
-  width: min(48vw, 860px, 110vh); aspect-ratio: 1619 / 971; border-radius: 4px; overflow: hidden;
+  position: relative; flex: none; margin: 0; width: 100%; height: var(--ch); border-radius: 4px; overflow: hidden; cursor: pointer;
   box-shadow: 0 0 0 1px rgba(255,255,255,.18), 0 40px 120px rgba(0,0,0,.8);
-  transform: translate(-50%, 70vh); opacity: 0; pointer-events: none;
-  transition: transform 1s cubic-bezier(.65,0,.25,1), opacity .6s;
+  transition: opacity .8s, filter .8s;
 }
 .kc-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.kc-pop.kc-p2 .kc-card { transform: translate(-50%, -50%); opacity: 1; pointer-events: auto; }
+/* the one that isn't the focus is dimmed a little */
+.kc-pop:not(.kc-p2) .kc-card:first-child, .kc-pop.kc-p2:not(.kc-pg2) .kc-card:last-child, .kc-pop.kc-pg2 .kc-card:first-child { opacity: .55; }
+.kc-pop.kc-p2:not(.kc-pg2) .kc-card:first-child, .kc-pop.kc-pg2 .kc-card:last-child { cursor: default; }
+
+/* "scroll down" under the chair on the first frame */
+.kc-scrollhint {
+  position: absolute; left: 50%; top: 74vh; transform: translateX(-50%); z-index: 3; pointer-events: none;
+  font-size: 11px; letter-spacing: .2em; color: #fff; opacity: 0; visibility: hidden;
+  transition: opacity .25s, visibility 0s linear .25s;
+}
+.kc-pop.ready:not(.kc-p2) .kc-scrollhint {
+  opacity: .75; visibility: visible; transition: opacity .7s .6s, visibility 0s;
+  animation: kc-hintbob 1.8s ease-in-out 1.4s infinite;
+}
+@keyframes kc-hintbob { 50% { transform: translate(-50%, 4px); } }
 
 /* text: paragraph top-right, big title + discomfort bottom-left */
 /* three lanes that never overlap: left = title, middle = chair/photo (50vw), right = writing */
@@ -125,7 +148,7 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 .kc-pop.ready .kc-bar b { transform: scaleX(1); }
 
 @media (max-width: 767px) {
-  .kc-card { width: 90vw; }
+  .kc-pop { --cw: 90vw; }
   .kc-copy { left: 6vw; right: 6vw; width: auto; top: 5vh; transform: none; }
   .kc-desc { font-size: 12px !important; }
   .kc-title { left: 6vw; right: 6vw; bottom: 4vh; width: auto; }
