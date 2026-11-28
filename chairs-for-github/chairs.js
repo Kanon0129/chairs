@@ -11,8 +11,8 @@ import { mergeVertices } from 'https://esm.sh/three@0.170.0/examples/jsm/utils/B
    level = discomfort level out of 10.
 ------------------------------------------------------------------- */
 const DEFAULT_CHAIRS = [
-  { id: 'fart', name: 'The standard folding chair', level: 6,
-    model: 'models/fart.glb', full: '../fart-full.glb', image: 'images/fart.webp',
+  { id: 'folding', name: 'The standard folding chair', level: 6,
+    model: '../fart-full.glb', full: '../fart-full.glb', image: 'images/folding.webp',
     text: 'It’d be convenient not to dig into why you react the way you do. But guess what? This folding chair was convenient too, and look how hard it is on your arse. Put the work in on this seat now and you might be more comfortable in the future.' },
   { id: 'beach', name: 'The beach chair', level: 5,
     model: 'models/beach.glb', full: '../beach-full.glb', image: 'images/beach.webp',
@@ -285,28 +285,25 @@ function Hero(el, pop) {
 }
 
 /* =================================================================
-   2. POP-UP: the site blurs, the preview box floats to the middle.
-      Inside the box: picture frames you scroll through.
-      Around the box: text floating on the blur, changing per frame.
+   2. POP-UP: the site blurs and darkens, the preview frame floats
+      to the middle. Scrolling slides a column of frames up, one
+      frame per picture, all on the same centre line.
 ================================================================= */
 function Pop(onChange) {
   const el = document.createElement('div');
   el.className = 'kc-pop';
   el.innerHTML = `
-    <div class="kc-side kc-left"></div>
-    <div class="kc-box" role="dialog" aria-modal="true">
+    <div class="kc-track">
       <section class="kc-frame kc-f1"><div class="kc-world"></div><canvas></canvas></section>
       <section class="kc-frame kc-f2"><img alt=""></section>
-      <div class="kc-pager"><i></i><i></i></div>
     </div>
-    <div class="kc-side kc-right"></div>
-    <div class="kc-side kc-bottom"></div>`;
+    <div class="kc-title"><h2 class="kc-name"></h2><div class="kc-title-level"></div></div>
+    <div class="kc-copy"><p class="kc-desc"></p></div>`;
   document.body.appendChild(el);
-  const box = el.querySelector('.kc-box');
+  const track = el.querySelector('.kc-track');
   const frames = [...el.querySelectorAll('.kc-frame')], f1 = frames[0], canvas = f1.querySelector('canvas');
-  const sides = { left: el.querySelector('.kc-left'), right: el.querySelector('.kc-right'), bottom: el.querySelector('.kc-bottom') };
-  const pager = [...el.querySelectorAll('.kc-pager i')];
-  let page = 0, lockUntil = 0, wheelSum = 0, touchY = null;
+  const GAP = 0.08;                                   // gap between frames, as a share of the frame height
+  let page = 0, lockUntil = 0, wheelSum = 0, touchY = null, fh = 0;
   let renderer, scene, cam, model = null, t0 = 0, closing = 0, index = 0, spinBoost = 0, vel = 0, down = null, from = null;
   this.isOpen = false;
 
@@ -341,38 +338,17 @@ function Pop(onChange) {
       const dy = touchY - e.changedTouches[0].clientY; touchY = null;
       if (Math.abs(dy) > 40) { goPage(page + Math.sign(dy)); el._swiped = true; }
     });
-    pager.forEach((p, j) => p.addEventListener('click', () => goPage(j)));
+    frames.forEach((f, j) => f.addEventListener('click', () => { if (j !== page) goPage(j); }));
   }
 
   function goPage(k, instant) {
     k = Math.max(0, Math.min(frames.length - 1, k));
     if (k === page && !instant) return;
-    page = k; lockUntil = performance.now() + 800;
+    page = k; lockUntil = performance.now() + 900;
     el.classList.toggle('kc-instant', !!instant);
-    frames.forEach((f, j) => {
-      f.classList.toggle('above', j < k);
-      f.classList.toggle('below', j > k);
-    });
-    el.querySelectorAll('.kc-txt').forEach((t) => t.classList.toggle('on', +t.dataset.page === k));
-    pager.forEach((p, j) => p.classList.toggle('on', j === k));
+    track.style.transform = `translateY(${-k * fh * (1 + GAP)}px)`;
+    frames.forEach((f, j) => f.classList.toggle('cur', j === k));
     if (instant) requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('kc-instant')));
-  }
-
-  // the text that floats around the box, per frame
-  function fillText(i) {
-    const c = CHAIRS[i];
-    const sentences = c.text.match(/[^.!?]+[.!?]+["’”)]*\s*/g) || [c.text];
-    const half = Math.ceil(sentences.length / 2);
-    const t = (pg, html, cls = '') => `<div class="kc-txt ${cls}" data-page="${pg}">${html}</div>`;
-    sides.left.innerHTML =
-      t(0, `<div class="kc-small">Item ${pad(i + 1)} / ${pad(N)}</div><h2 class="kc-name">${esc(c.name)}</h2>`) +
-      t(1, `<p>${esc(sentences.slice(0, half).join('').trim())}</p>`);
-    sides.right.innerHTML =
-      t(0, levelBar(c.level)) +
-      t(1, `<p>${esc(sentences.slice(half).join('').trim())}</p>`);
-    sides.bottom.innerHTML =
-      t(0, `Scroll <span class="kc-arrow-dn">↓</span>`) +
-      t(1, `<span class="kc-small">${esc(c.name)}</span> &nbsp;·&nbsp; ${levelBar(c.level)}`);
   }
 
   this.open = async (i, fromEl) => {
@@ -380,13 +356,18 @@ function Pop(onChange) {
     if (!renderer) setup();
     index = i; from = fromEl;
     const c = CHAIRS[i];
-    fillText(i);
+    el.querySelector('.kc-name').textContent = c.name;
+    el.querySelector('.kc-title-level').innerHTML = levelBar(c.level);
+    el.querySelector('.kc-desc').textContent = c.text;
     const img = el.querySelector('.kc-f2 img'); img.src = url(c.image); img.alt = c.name;
-    // same size as the preview frame, kept inside the screen
+    // frames are the size of the preview, kept inside the screen
     const r = fromEl.getBoundingClientRect();
-    const maxW = innerWidth < 768 ? innerWidth * 0.9 : innerWidth * 0.42, maxH = innerHeight * (innerWidth < 768 ? 0.56 : 0.8);
-    const s = Math.min(1, maxW / r.width, maxH / r.height);
-    box.style.width = r.width * s + 'px'; box.style.height = r.height * s + 'px';
+    const phone = innerWidth < 768;
+    const s = Math.min(1, (phone ? innerWidth * 0.86 : innerWidth * 0.4) / r.width, innerHeight * (phone ? 0.5 : 0.72) / r.height);
+    fh = r.height * s;
+    el.style.setProperty('--fw', r.width * s + 'px');
+    el.style.setProperty('--fh', fh + 'px');
+    el.style.setProperty('--gap', fh * GAP + 'px');
     goPage(0, true);
     this.isOpen = true; closing = 0;
     document.documentElement.classList.add('kc-lock');
@@ -398,37 +379,37 @@ function Pop(onChange) {
     model = revealClone(tpl);
     model.scale.setScalar(0.001);
     scene.add(model);
-    t0 = performance.now(); spinBoost = 0;
+    t0 = performance.now(); spinBoost = 0;              // the colour starts pouring in right away
   };
 
-  // the box lifts out of the preview frame and floats to the middle
+  // the first frame lifts out of the preview and floats to the middle
   function flyFrom(src, reverse) {
-    if (!src || reduceMotion || !box.animate) return;
-    const a = src.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (!src || reduceMotion || !f1.animate) return;
+    const a = src.getBoundingClientRect(), b = f1.getBoundingClientRect();
     if (!a.width || !b.width) return;
     const t = `translate(${a.left + a.width / 2 - (b.left + b.width / 2)}px, ${a.top + a.height / 2 - (b.top + b.height / 2)}px) scale(${a.width / b.width}, ${a.height / b.height})`;
     const kf = [{ transform: t, opacity: 0.3 }, { transform: 'none', opacity: 1 }];
-    box.getAnimations().forEach((an) => an.cancel());
-    const an = box.animate(reverse ? kf.reverse() : kf, { duration: reverse ? 420 : 700, easing: reverse ? 'cubic-bezier(.5,0,.8,.4)' : 'cubic-bezier(.2,.85,.25,1)', fill: reverse ? 'forwards' : 'backwards' });
+    f1.getAnimations().forEach((an) => an.cancel());
+    const an = f1.animate(reverse ? kf.reverse() : kf, { duration: reverse ? 420 : 700, easing: reverse ? 'cubic-bezier(.5,0,.8,.4)' : 'cubic-bezier(.2,.85,.25,1)', fill: reverse ? 'forwards' : 'backwards' });
     if (!reverse) an.onfinish = () => an.cancel();
   }
 
   this.close = () => {
     if (!this.isOpen || closing) return;
     closing = performance.now();
-    flyFrom(from, true);
+    if (page === 0) flyFrom(from, true);
     el.classList.remove('open');
     setTimeout(() => {
       this.isOpen = false; closing = 0;
       if (model) { scene.remove(model); model = null; }
       document.documentElement.classList.remove('kc-lock');
-      box.getAnimations().forEach((a) => a.cancel());
+      f1.getAnimations().forEach((a) => a.cancel());
     }, 450);
   };
-  // click anywhere on the blur (not the box) to go back
+  // click anywhere outside the frames to go back
   el.addEventListener('click', (e) => {
     if (el._swiped) { el._swiped = false; return; }
-    if (!box.contains(e.target)) this.close();
+    if (!e.target.closest('.kc-frame')) this.close();
   });
   addEventListener('keydown', (e) => {
     if (!this.isOpen) return;
@@ -444,24 +425,32 @@ function Pop(onChange) {
     const k = (now - t0) / 1000;
     const out = closing ? Math.min(1, (now - closing) / 400) : 0;
     spinBoost *= Math.pow(0.05, dt); vel *= Math.pow(0.02, dt);
-    const grow = ease.outBack(Math.min(1, Math.max(0, k - 0.15) / 1.0));
+    const grow = ease.outBack(Math.min(1, k / 0.9));
     model.scale.setScalar(Math.max(0.001, grow * (1 - ease.inCubic(out))));
-    model.position.y = -1.2 * (1 - ease.outCubic(Math.min(1, k / 1.1))) + Math.sin(now / 760) * 0.07;
+    model.position.y = -1.2 * (1 - ease.outCubic(Math.min(1, k / 0.9))) + Math.sin(now / 760) * 0.07;
     model.rotation.x = 0.05 + Math.sin(now / 1600) * 0.04;
     const speed = 0.4 + 20 * Math.exp(-k * 2.4) + spinBoost + out * 14;
     if (!down || !down.drag) model.rotation.y += speed * dt + vel;
-    // colour sweeps up through the chair, starting just after it lands
-    const rv = reduceMotion ? 1 : Math.min(1, Math.max(0, (k - 0.9) / 2.4));
+    // colour sweeps up through the chair, starting the moment it opens
+    const rv = reduceMotion ? 1 : Math.min(1, Math.max(0, (k - 0.1) / 1.3));
     const e = rv < 0.5 ? 2 * rv * rv : 1 - Math.pow(-2 * rv + 2, 2) / 2;
-    const sc = model.scale.x;
-    reveal.uCut.value = model.position.y + sc * (-1.45 + e * 3.0);
+    reveal.uCut.value = model.position.y + Math.max(0.3, model.scale.x) * (-1.45 + e * 3.0);
     reveal.uGlow.value = rv > 0 && rv < 1 ? Math.min(1, rv * 8, (1 - rv) * 6) : 0;
     renderer.render(scene, cam);
   };
 }
 
 /* ---------- start ---------- */
+// borrow the site's own heading + paragraph fonts
+function siteFonts() {
+  const pick = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e).fontFamily : null; };
+  const head = pick('h1') || pick('h2'), body = pick('.sqs-block-content p') || pick('p');
+  const root = document.documentElement.style;
+  if (head) root.setProperty('--kc-head', head);
+  if (body) root.setProperty('--kc-body', body);
+}
 function start() {
+  siteFonts();
   const heroes = document.querySelectorAll('.ks-chairs');
   if (!heroes.length) return;
   let hs = [];
