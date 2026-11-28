@@ -524,6 +524,9 @@ function Pop(onChange) {
         if (p >= 1) { if (fly.home) { renderer.render(scene, cam); finishClose(); return; } fly = null; settledAt = now; }
       } else if (settledAt) {
         model.position.y = HOME.y + Math.sin((now - settledAt) / 760) * 0.07;   // gentle float once it lands
+        // as the colour finishes, the chair swells slightly bigger
+        const g = colourAt ? easeIO(Math.min(1, Math.max(0, ((now - colourAt) / COLOUR - 0.55) / 0.45))) : 0;
+        model.scale.setScalar(1 + 0.14 * g);
       }
       if (!down || !down.drag) model.rotation.y += dt * (reduceMotion ? 0.15 : 0.45 + spinBoost) + vel;
 
@@ -585,7 +588,7 @@ function Page(el) {
   const fit = () => {
     big.style.fontSize = '100px';
     const w = big.scrollWidth, cw = big.parentElement.clientWidth - 2;
-    if (w) big.style.fontSize = Math.floor(100 * cw / w * 0.995) + 'px';
+    if (w) big.style.fontSize = Math.floor(Math.min(100 * cw / w * 0.995, innerHeight * 0.17)) + 'px';
   };
   fit(); addEventListener('resize', fit);
   document.fonts && document.fonts.ready.then(fit);
@@ -610,6 +613,12 @@ function siteFonts() {
 }
 function start() {
   siteFonts();
+  if (!document.getElementById('kc-garamond')) {
+    const l = document.createElement('link');
+    l.id = 'kc-garamond'; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap';
+    document.head.appendChild(l);
+  }
   const pages = [...document.querySelectorAll('.ks-chairs-page')].map((p) => ({ p, page: new Page(p) }));
   const heroes = document.querySelectorAll('.ks-chairs');
   if (!heroes.length) return;
