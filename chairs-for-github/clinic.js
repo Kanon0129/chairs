@@ -34,7 +34,7 @@ const OPEN = {
   beach: 'Comfy? Good. So, what brings you in?',
   cafe: 'Oh, I’ll take the stool. You’re fine up there. So, what brings you in?',
   spiky: 'Make yourself comfortable. What brings you in?',
-  wooden: 'Take your time. The floor’s fine too. What brings you in?',
+  wooden: 'Take your time. Get comfortable. What brings you in?',
   cuck: '…',
 };
 // when you mention the chair, or it hurts
@@ -54,6 +54,16 @@ const FLAVOUR = {
   spiky: ['You’re looking a bit pale.', 'You’re bleeding on the carpet.'],
   wooden: ['Do you want to try the chair again?', 'Comfortable down there?'],
   cuck: [],
+};
+// how long you last in each chair, and what happens when you don't get up in time
+// secs = until you give out · alert = the flashing words · end = what the replay shows · lines = the therapist during the replay
+const ENDURE = {
+  folding: { secs: 24, label: 'butt', alert: ['butt hurts', 'stand up'], out: 'nope. NOPE.', end: 'roll', lines: ['*writes something down*', 'Same time next week.'], over: ['session over', 'your butt gave out.'] },
+  wooden:  { secs: 18, label: 'comfort', alert: ['can’t get comfy', 'stand up'], end: 'art', lines: ['It’s not a chair.', 'It’s a piece.', 'Please don’t sit on it.'], over: ['now showing', 'the chair has been promoted to art.'] },
+  beach:   { secs: 22, label: 'circulation', alert: ['limbs stuck', 'press esc'], end: 'stuck', lines: ['Do you need a hand?', '*doesn’t get up*'], over: ['session over', 'you became one with the beach chair.'] },
+  spiky:   { secs: 15, label: 'health', alert: ['bleeding', 'stand up'], out: 'i need… air…', end: 'bleed', lines: ['…', 'I’ll get a towel. We don’t have towels.'], over: ['session over', 'you sat with a little too much discomfort.'] },
+  cafe:    { secs: 22, label: 'dignity', alert: ['on a table', 'get down'], out: 'i need to get down.', end: 'roll', lines: ['You could’ve had the stool.', '*crosses legs*'], over: ['session over', 'you fell off the table.'] },
+  cuck:    { secs: 20, label: 'composure', alert: ['too awkward', 'leave'], out: 'i can’t do this.', end: 'curl', lines: ['…', '…'], over: ['session over', 'you couldn’t take the silence.'] },
 };
 // the cuck-room therapist never answers
 const AWKWARD = ['…', '*stares*', '…', '*doesn’t blink*', '…', '*the clock ticks*', '…', '*keeps staring*'];
@@ -226,6 +236,13 @@ function faceTex(o) {
     g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(60, 82, 8, 26);
     g.fillStyle = '#7a4a3a'; g.fillRect(48, 120, 32, 4);
     if (o.beard) { g.fillStyle = o.beard; g.fillRect(24, 112, 80, 48); g.fillStyle = o.skin; g.fillRect(46, 116, 36, 12); g.fillStyle = '#7a4a3a'; g.fillRect(48, 120, 32, 4); }
+    if (o.wince) {                                        // eyes squeezed shut, teeth gritted
+      g.fillStyle = o.skin; g.fillRect(26, 54, 76, 30); g.fillRect(40, 110, 48, 22);
+      g.strokeStyle = '#1d1712'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath();
+      g.moveTo(30, 54); g.lineTo(50, 63); g.moveTo(98, 54); g.lineTo(78, 63);
+      g.moveTo(32, 68); g.lineTo(46, 75); g.lineTo(32, 82); g.moveTo(96, 68); g.lineTo(82, 75); g.lineTo(96, 82); g.stroke();
+      g.fillStyle = '#3a1712'; g.fillRect(44, 112, 40, 16); g.fillStyle = '#f3efe8'; g.fillRect(46, 114, 36, 6);
+    }
   });
 }
 function person(o) {
@@ -248,7 +265,7 @@ function person(o) {
   if (o.glasses) { const fr = flat(0x111111, 0.4); head.add(box(0.07, 0.04, 0.01, fr, -0.05, 0.03, 0.128), box(0.07, 0.04, 0.01, fr, 0.05, 0.03, 0.128), box(0.03, 0.01, 0.01, fr, 0, 0.04, 0.128)); }
   if (o.notebook) { body.add(box(0.2, 0.025, 0.28, MAT.white, 0, 0.14, 0.38)); armL.rotation.x = armR.rotation.x = -0.95; }
   if (o.headset) head.add(box(0.26, 0.02, 0.02, MAT.black, 0, 0.16, 0), box(0.02, 0.02, 0.12, MAT.black, 0.12, -0.06, 0.07));
-  p.add(shadowBlob(0.8, 0.8, 0.22));
+  if (!o.noShadow) p.add(shadowBlob(0.8, 0.8, 0.22));
   p.userData = { body, head, armL, armR, baseArm: armR.rotation.x, wave: 0, talk: 0, nod: 0, phase: rnd() * 6, still: false };
   return p;
 }
@@ -430,11 +447,14 @@ function Clinic(el) {
       <span class="kcl-enter">click to enter</span>
     </div>
     <div class="kcl-hud"><span class="kcl-you">you</span><span class="kcl-where">lobby</span><span class="kcl-clock"></span></div>
-    <div class="kcl-health"><i></i></div>
+    <div class="kcl-health"><span></span><i></i></div>
     <div class="kcl-think"></div>
     <div class="kcl-blood"></div>
+    <div class="kcl-alert"><b></b><span></span></div>
+    <div class="kcl-bars"></div><div class="kcl-replay"><b>replay</b><span>therapist cam</span></div><div class="kcl-sub"></div>
     <div class="kcl-prompt"><div class="kcl-prompt-line"></div><button class="kcl-prompt-btn" type="button"><kbd>S</kbd><span></span></button></div>
-    <div class="kcl-over"><div><i>session over</i><p>you sat with a little too much discomfort.</p><button class="kcl-act kcl-again">try again</button></div></div>
+    <div class="kcl-over"><div><i>session over</i><p></p><div class="kcl-over-acts"><button class="kcl-act kcl-again">try again</button><button class="kcl-act ghost kcl-leave">back to the corridor</button></div></div></div>
+    <div class="kcl-flash"></div>
     <div class="kcl-dlg">
       <div class="kcl-dlg-head"><span class="kcl-dlg-name">Therapist</span><span class="kcl-dlg-room"></span></div>
       <div class="kcl-log" aria-live="polite"></div>
@@ -495,13 +515,13 @@ function Clinic(el) {
     pts.push(V(0, EYE, r.doorZ), V(r.side * (CORR + 0.2), EYE, r.doorZ), r.view.clone());
     return pts.filter((p, k) => k === 0 || p.distanceTo(pts[k - 1]) > 0.05);
   }
-  function walk(pts, endLook, done) {
+  function walk(pts, endLook, done, speed = 2.8) {
     const segs = []; let total = 0;
     for (let k = 1; k < pts.length; k++) { const L = pts[k].distanceTo(pts[k - 1]); segs.push(L); total += L; }
     if (!total) { done && done(); return; }
     const sy = yaw, sp = pitch, [ey, ep] = yawPitchTo(pts[pts.length - 1], endLook); roll = 0;
     mode = 'moving'; hidePrompt();
-    anim = { t0: performance.now(), dur: reduceMotion ? 1 : Math.max(900, total / 2.8 * 1000), step: true, run: (k) => {
+    anim = { t0: performance.now(), dur: reduceMotion ? 1 : Math.max(900, total / speed * 1000), step: true, run: (k) => {
       const e = ease(k), d = e * total; let acc = 0, s = 0;
       while (s < segs.length - 1 && acc + segs[s] < d) { acc += segs[s]; s++; }
       pos.lerpVectors(pts[s], pts[s + 1] || pts[s], Math.min(1, segs[s] ? (d - acc) / segs[s] : 1));
@@ -529,6 +549,7 @@ function Clinic(el) {
   }
   function resetEffects() {
     el.classList.remove('kcl-bleed', 'kcl-stuck'); $health.classList.remove('on'); $blood.style.setProperty('--b', '0'); $think.classList.remove('on');
+    el.classList.remove('kcl-alarm'); meter = null; staggering = false;
     effect = null; roll = 0; bleed = 0; rooms.forEach((r) => { if (r.therapist) r.therapist.userData.still = false; });
   }
   function showPrompt(i, line) {
@@ -540,6 +561,7 @@ function Clinic(el) {
   }
   const hidePrompt = () => $prompt.classList.remove('on');
   function updateWhere() {
+    if (locked) return;
     const i = mode === 'walk' ? roomAt(pos.x, pos.z) : inRoom;
     const key = i >= 0 ? 'r' + i : pos.z > RECEP_BACK ? 'lobby' : 'corridor';
     if (key === whereKey && i === inRoom) return;
@@ -586,8 +608,11 @@ function Clinic(el) {
   $prompt.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); if (inRoom >= 0) sit(inRoom); });
 
   /* ---- sitting: every chair does something different, and fast ---- */
+  let meter = null, locked = false, staggering = false, forceDoor = -1, cut = null, shiftSide = 1;   // cut = the replay / exhibition after you give out
+  const $bar = $health.querySelector('i'), $alert = el.querySelector('.kcl-alert'), $sub = el.querySelector('.kcl-sub');
+  const sub = (text) => { $sub.innerHTML = text ? `<b>Therapist</b>${esc(text)}` : ''; $sub.classList.toggle('on', !!text); };
   function sit(i) {
-    if (mode !== 'walk') return;
+    if (mode !== 'walk' || locked) return;
     Object.keys(keys).forEach((k) => { keys[k] = false; });
     hidePrompt(); clearTimers(); resetEffects(); hint('');
     const r = rooms[i], id = ROOMS[i].id, t = r.therapist;
@@ -597,29 +622,28 @@ function Clinic(el) {
       : r.patient.clone().addScaledVector(toT, 0.08);
     seatPos.y = ROOMS[i].eye;
     const headAt = t ? t.position.clone().setY(t.userData.body.position.y + 0.4) : r.patient.clone().setY(1);
-    if (id === 'wooden') {
-      // try to sit… and slide straight off onto the floor
-      const tryPos = seatPos.clone(); tryPos.y = 1.25;
-      flyTo(tryPos, headAt, 650, () => {
-        mode = 'moving'; const from = cam.position.clone();
-        const slip = from.clone().addScaledVector(toT.clone().applyAxisAngle(V(0, 1, 0), Math.PI / 2), 0.6); slip.y = 0.55;
-        anim = { t0: performance.now(), dur: 450, run: (k) => { const e = k * k; cam.position.lerpVectors(from, slip, e); roll = -e * 0.45; cam.quaternion.copy(povQuat()); },
-          done: () => { anim = null; mode = 'seated'; pos.copy(slip); seatPitch = pitch; shake = 0.6; vmPose = 'floor';
-            think('how the fuck am I supposed to sit on this?', 3800);
-            openSession(i); later(1600, () => { roll = -0.12; tSay(OPEN[id]); }); } };
-      });
-      return;
-    }
     flyTo(seatPos, headAt, 750, () => {
       mode = 'seated'; pos.copy(seatPos); seatPitch = pitch;
       vmPose = { beach: 'beach', cafe: 'cafe', cuck: 'cuck' }[id] || 'seat';
       openSession(i);
       if (id === 'cuck') { if (t) t.userData.still = true; later(500, () => tSay(OPEN[id])); }
       else later(id === 'beach' || id === 'spiky' ? 900 : 350, () => tSay(OPEN[id]));
+      startMeter(i);
       if (id === 'folding') {
         later(900, () => { think('ow. my butt.'); shake = 0.35; });
-        later(10000, () => { think('it’s getting worse.'); shake = 0.35; roll = 0.04; });
-        later(20000, () => { think('can’t feel my legs now.'); shake = 0.35; roll = -0.04; });
+        later(8000, () => { think('it’s getting worse.'); shake = 0.35; roll = 0.04; });
+        later(14000, () => { think('can’t feel my legs now.'); shake = 0.35; roll = -0.04; });
+      } else if (id === 'wooden') {
+        // you can't get comfortable: you keep shifting around
+        const lines = ['hm.', 'can’t get comfy.', 'how the fuck am I supposed to sit on this?', 'is this the seat or the back?', 'it’s like sitting on a wave.'];
+        let n = 0;
+        every(2400, () => {
+          if (mode !== 'seated') return;
+          shiftSide *= -1; const right = V(Math.cos(yaw), 0, -Math.sin(yaw));
+          pos.copy(seatPos).addScaledVector(right, shiftSide * 0.07); pos.y = seatPos.y - (n % 2) * 0.05;
+          roll = shiftSide * 0.07; shake = 0.4;
+          if (n < lines.length) think(lines[n], 2200); n++;
+        });
       } else if (id === 'beach') {
         // you sink in and your limbs get stuck
         roll = 0.12; pitch -= 0.12; seatPitch = pitch; shake = 0.7;
@@ -631,40 +655,230 @@ function Clinic(el) {
           later(600, () => stand(i, 'We’ll call that progress.'));
         } };
       } else if (id === 'spiky') {
-        // you start bleeding (stylised), the health bar drains, and the session ends
-        let hp = 100; $health.classList.add('on'); $health.firstElementChild.style.width = '100%';
         later(250, () => { think('ow.', 1500); shake = 0.6; el.classList.add('kcl-bleed'); });
-        later(4500, () => think('OW.', 1800));
-        later(9000, () => think('is that normal??', 2200));
-        every(450, () => {
-          hp -= 3; bleed = 1 - Math.max(0, hp) / 100; $health.firstElementChild.style.width = Math.max(0, hp) + '%';
-          $blood.style.setProperty('--b', String(bleed)); shake = Math.max(shake, 0.15);
-          if (hp <= 0) gameOver();
-        });
+        later(4000, () => think('OW.', 1800));
+        later(8000, () => think('is that normal??', 2200));
       } else if (id === 'cafe') {
         later(900, () => think('wait. am i sitting on the table?'));
       }
     });
   }
+
+  // the meter drains while you sit. Low = alarm. Empty = you're out.
+  function startMeter(i) {
+    const id = ROOMS[i].id, cfg = ENDURE[id], rate = 100 / cfg.secs;
+    meter = { i, hp: 100, alerted: false };
+    $health.querySelector('span').textContent = cfg.label; $bar.style.width = '100%'; $health.classList.add('on');
+    every(100, () => {
+      if (!meter || mode !== 'seated') return;
+      meter.hp = Math.max(0, meter.hp - rate / 10); $bar.style.width = meter.hp + '%';
+      if (id === 'spiky') { bleed = 1 - meter.hp / 100; $blood.style.setProperty('--b', String(bleed)); shake = Math.max(shake, 0.15); }
+      if (meter.hp <= 30) {
+        if (!meter.alerted) { meter.alerted = true; el.classList.add('kcl-alarm'); $alert.querySelector('b').textContent = `${cfg.alert[0]} ${cfg.alert[0]}`; shake = 0.6; }
+        $alert.querySelector('span').textContent = `${cfg.alert[1]} · ${Math.ceil(meter.hp / rate)}`;
+        shake = Math.max(shake, 0.25);
+      }
+      if (meter.hp <= 0) giveOut(i);
+    });
+  }
+
+  // you didn't get up in time
+  function giveOut(i) {
+    const id = ROOMS[i].id, cfg = ENDURE[id], r = roomInfo[i];
+    meter = null; clearTimers(); closeSession(); el.classList.remove('kcl-alarm', 'kcl-stuck'); $extra.innerHTML = ''; effect = null;
+    locked = true; hint(''); $health.classList.remove('on');
+    if (cfg.end === 'art') { exhibition(i); return; }
+    if (cfg.end === 'stuck') { vmPose = 'hidden'; collapse(() => replay(i)); return; }      // beach: you never make it out of the chair
+    // forced up, stagger towards the door… and drop
+    think(cfg.out, 2400); vmPose = 'walk';
+    const D = V(r.side * (CORR + 0.85), EYE, r.doorZ - 0.3);
+    flyTo(V(pos.x, EYE, pos.z), D.clone().setY(1.3), 450, () => {
+      staggering = true;
+      walk([pos.clone().setY(EYE), D], V(r.side * (CORR - 2), 1.2, r.doorZ), () => { vmPose = 'hidden'; collapse(() => replay(i, D)); }, 1.3);
+    });
+  }
+  function collapse(done) {
+    staggering = false; mode = 'moving'; shake = 1;
+    const from = cam.position.clone(), r0 = roll, p0 = pitch;
+    anim = { t0: performance.now(), dur: 600, run: (k) => { const e = k * k; cam.position.copy(from); cam.position.y = from.y + (0.22 - from.y) * e; roll = r0 + (1.25 - r0) * e; pitch = p0 + (-0.35 - p0) * e; cam.quaternion.copy(povQuat()); },
+      done: () => { anim = null; mode = 'down'; el.classList.remove('kcl-fade'); void el.offsetWidth; el.classList.add('kcl-fade'); setTimeout(done, 650); } };
+  }
+
+  // the replay: cut to the therapist's eyes, looking at you on the floor
+  function makeYou(kind) {
+    const seat = kind === 'curl' ? 0.45 : kind === 'stuck' ? 0.3 : null;
+    const p = person({ skin: '#e0b08c', hair: 0x2a1c14, top: 0x1b1b1b, legs: 0x55524c, shoes: 0x161616, wince: true, noShadow: true, seat });
+    const lier = new THREE.Group(), roller = new THREE.Group(); lier.add(roller); roller.add(p);
+    return { p, lier, roller };
+  }
+  function replay(i, at) {
+    const id = ROOMS[i].id, cfg = ENDURE[id], r = rooms[i], ri = roomInfo[i], t = r.therapist;
+    mode = 'replay'; vmPose = 'hidden'; forceDoor = i; roll = 0; resetEffects();
+    el.classList.add('kcl-cine'); el.querySelector('.kcl-replay b').textContent = 'replay'; el.querySelector('.kcl-replay span').textContent = 'therapist cam';
+    const you = makeYou(cfg.end), outer = new THREE.Group(); outer.add(you.lier);
+    const c = { kind: cfg.end, i, you, outer, t0: performance.now(), over: false };
+    if (id === 'cuck' && t) t.userData.still = true;
+    if (cfg.end === 'stuck') {
+      // you and the beach chair, tipped over together
+      const w = r.chair; c.chairSave = { w, q: w.quaternion.clone(), p: w.position.clone() };
+      w.add(outer); outer.position.set(0, 0, -0.05);
+      w.rotateZ(1.25); w.position.y += 0.32;
+      c.target = w.position.clone().setY(0.35);
+    } else {
+      outer.position.set(at.x, 0, at.z); outer.rotation.y = -Math.PI / 2; scene.add(outer);       // you lie along the wall, by the door
+      outer.add(shadowBlob(2, 0.9, 0.25)); outer.children[outer.children.length - 1].position.x = -0.9;
+      c.target = V(at.x, 0.22, at.z - 0.9);
+      if (cfg.end === 'bleed') {        // stylised: a flat dark-red puddle that slowly spreads
+        const pd = new THREE.Mesh(new THREE.CircleGeometry(0.6, 24), new THREE.MeshBasicMaterial({ color: 0x5a0610 }));
+        pd.rotation.x = -Math.PI / 2; pd.position.set(-0.85, 0.014, 0.05); pd.scale.setScalar(0.1); outer.add(pd); c.puddle = pd;
+      }
+    }
+    const hp = V(0, 1.2, 0); if (t) t.userData.head.getWorldPosition(hp);
+    // from where the therapist sits, looking at you (kept a readable distance away)
+    const back = hp.clone().sub(c.target); back.y = 0; const dist = Math.max(1.7, Math.min(2.6, back.length() - 0.2));
+    c.cam = c.target.clone().addScaledVector(back.normalize(), dist); c.cam.y = 1.85;
+    if (t) { t.visible = false; c.hid = t; }          // it's their eyes: they don't see their own head
+    cut = c;
+    cfg.lines.forEach((l, k) => later(1400 + k * 2600, () => sub(l)));
+    later(1400 + cfg.lines.length * 2600 + 600, () => showOver());
+  }
+
+  // the wooden chair: the therapist turns it into an artwork and shows it to you
+  function exhibition(i) {
+    const r = rooms[i], ri = roomInfo[i], t = r.therapist, w = r.chair;
+    vmPose = 'walk'; resetEffects(); sub('');
+    flyTo(ri.view.clone(), w.position.clone().setY(0.9), 900, () => {
+      mode = 'replay'; vmPose = 'hidden'; el.classList.add('kcl-cine');
+      el.querySelector('.kcl-replay b').textContent = 'now showing'; el.querySelector('.kcl-replay span').textContent = 'untitled (chair)';
+      const c = { kind: 'art', i, t0: performance.now(), over: false, view: ri.view.clone(), center: w.position.clone(), parts: [] };
+      // the therapist gets up
+      const st = person({ ...r.look }); st.position.copy(t.position); scene.add(st); t.visible = false; c.st = st;
+      const toView = ri.view.clone().setY(0).sub(w.position.clone().setY(0)).normalize(), perp = V(-toView.z, 0, toView.x);
+      if (perp.dot(t.position.clone().sub(w.position)) < 0) perp.negate();
+      c.stFrom = t.position.clone(); c.stTo = w.position.clone().addScaledVector(perp, 1.0).addScaledVector(toView, 0.2); c.toView = toView;
+      // slice the chair into layers (clipping planes), so they can fan out
+      let mesh = null; w.traverse((o) => { if (o.isMesh && o.userData.chairOf != null && !mesh) mesh = o; });
+      w.updateMatrixWorld(true);
+      const n = V(1, 0, 0).applyQuaternion(w.quaternion).normalize(); c.n = n;
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      const bb = mesh.geometry.boundingBox; let lo = Infinity, hi = -Infinity;
+      for (let k = 0; k < 8; k++) { const v = V(k & 1 ? bb.max.x : bb.min.x, k & 2 ? bb.max.y : bb.min.y, k & 4 ? bb.max.z : bb.min.z).applyMatrix4(mesh.matrixWorld); const d = v.dot(n); lo = Math.min(lo, d); hi = Math.max(hi, d); }
+      const K = 8, wd = (hi - lo) / K, base = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+      mesh.matrixWorld.decompose(base, q, s);
+      for (let k = 0; k < K; k++) {
+        const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map((m) => { const mm = m.clone(); mm.side = THREE.DoubleSide; mm.clippingPlanes = [new THREE.Plane(n.clone(), 0), new THREE.Plane(n.clone().negate(), 0)]; return mm; });
+        const sl = new THREE.Mesh(mesh.geometry, Array.isArray(mesh.material) ? mats : mats[0]);
+        sl.position.copy(base); sl.quaternion.copy(q); sl.scale.copy(s); scene.add(sl);
+        c.parts.push({ sl, mats, a: lo + k * wd, b: lo + (k + 1) * wd, off: k - (K - 1) / 2, base: base.clone() });
+      }
+      renderer.localClippingEnabled = true;
+      // a plinth, a spotlight and a little label
+      const spread = (hi - lo) + 0.24 * K;
+      const plinth = box(spread + 0.3, 0.36, 0.95, MAT.white, 0, 0.18, 0); const pg = new THREE.Group(); pg.add(plinth);
+      pg.position.copy(w.position).setY(-0.4); pg.quaternion.copy(w.quaternion); scene.add(pg); c.plinth = pg;
+      const sp = new THREE.SpotLight(0xfff6e0, 0, 7, 0.55, 0.5, 1.2); sp.position.copy(w.position).add(V(0, 3.1, 0)); sp.target.position.copy(w.position); scene.add(sp, sp.target); c.spot = sp;
+      const lab = new THREE.Group();
+      lab.add(box(0.05, 1.0, 0.05, MAT.black, 0, 0.5, 0));
+      const card = sign([['Untitled (Chair)', 0.2], ['Plywood, discomfort. 2025.', 0.11, '400'], ['Please do not sit.', 0.11, '400']], 0.8, 0.5); card.position.set(0, 1.1, 0.03); lab.add(card);
+      lab.position.copy(w.position).addScaledVector(perp, -1.15).addScaledVector(toView, 0.9); lab.lookAt(ri.view.x, 0, ri.view.z); lab.scale.setScalar(0.001); scene.add(lab); c.label = lab;
+      cut = c;
+      ENDURE.wooden.lines.forEach((l, k) => later(4300 + k * 2000, () => sub(l)));
+      later(11500, () => showOver());
+    });
+  }
+
+  function showOver() {
+    if (!cut || cut.over) return; cut.over = true;
+    sub('');
+    const o = ENDURE[ROOMS[cut.i].id].over;
+    $over.querySelector('i').textContent = o[0]; $over.querySelector('p').textContent = o[1];
+    $over.classList.add('on');
+  }
+  function endCut(where) {
+    const c = cut; if (!c) return;
+    if (c.outer && c.outer.parent) c.outer.parent.remove(c.outer);
+    if (c.hid) c.hid.visible = true;
+    if (c.chairSave) { c.chairSave.w.quaternion.copy(c.chairSave.q); c.chairSave.w.position.copy(c.chairSave.p); }
+    if (c.kind === 'art') {
+      c.parts.forEach((p) => scene.remove(p.sl)); scene.remove(c.plinth, c.spot, c.spot.target, c.label, c.st);
+      rooms[c.i].therapist.visible = true; rooms[c.i].chair.visible = true;
+    }
+    cut = null; forceDoor = -1; locked = false;
+    clearTimers(); resetEffects(); sub(''); $over.classList.remove('on'); el.classList.remove('kcl-cine', 'kcl-fade');
+    cam.fov = baseFov; cam.updateProjectionMatrix();
+    const ri = roomInfo[c.i];
+    if (where === 'room') { pos.copy(ri.view); [yaw, pitch] = yawPitchTo(ri.view, ri.focus); }
+    else { pos.set(ri.side * 0.6, EYE, ri.doorZ); [yaw, pitch] = yawPitchTo(pos, V(0, EYE, ri.doorZ - 6)); pitch = 0; }
+    roll = 0; cam.position.copy(pos); cam.quaternion.copy(povQuat());
+    mode = 'walk'; vmPose = 'walk'; inRoom = -1; whereKey = ''; hidePrompt();
+  }
+  function updateCut(now) {
+    const c = cut, e = (now - c.t0) / 1000;
+    if (c.kind === 'art') {
+      // therapist walks over, chair lifts and fans out into layers, ta-da
+      const u = Math.min(1, Math.max(0, (e - 0.6) / 1.6));
+      c.st.position.lerpVectors(c.stFrom, c.stTo, ease(u)); c.st.userData.body.position.y = 0.92 + (u > 0 && u < 1 ? Math.abs(Math.sin(e * 9)) * 0.03 : 0);
+      const look = u < 1 ? c.stTo : c.view; c.st.lookAt(look.x, 0, look.z);
+      const ta = Math.min(1, Math.max(0, (e - 4.0) / 0.6));
+      c.st.userData.armL.rotation.z = -1.15 * ease(ta); c.st.userData.armR.rotation.z = 1.15 * ease(ta);
+      c.st.userData.head.rotation.x = 0;
+      const f = ease(Math.min(1, Math.max(0, (e - 2.3) / 2.4)));
+      if (e > 2.3) rooms[c.i].chair.visible = false;
+      c.parts.forEach((p) => {
+        const so = p.off * 0.24 * f, lift = 0.36 * ease(Math.min(1, Math.max(0, (e - 2.0) / 1.2))) + Math.sin(p.off * 0.9 + e * 1.3) * 0.04 * f;
+        p.sl.position.copy(p.base).addScaledVector(c.n, so); p.sl.position.y += lift;
+        p.mats.forEach((m) => { m.clippingPlanes[0].constant = -(p.a + so); m.clippingPlanes[1].constant = p.b + so; });
+      });
+      c.plinth.position.y = -0.4 + 0.4 * ease(Math.min(1, Math.max(0, (e - 2.0) / 1.2)));
+      c.spot.intensity = 14 * ease(Math.min(1, Math.max(0, (e - 2.6) / 1.0)));
+      const ls = ease(Math.min(1, Math.max(0, (e - 5.6) / 0.5))); c.label.scale.setScalar(Math.max(0.001, ls));
+      const push = ease(Math.min(1, e / 10));
+      cam.position.copy(c.view).lerp(c.center.clone().setY(EYE), 0.3 * push); cam.position.y = EYE;
+      const mid = c.center.clone().lerp(c.stTo, 0.4); cam.lookAt(mid.x, 0.95, mid.z);
+      return;
+    }
+    const { p, lier, roller } = c.you, u = p.userData;
+    if (c.kind === 'roll') {          // on the floor, holding your butt, rolling about
+      lier.rotation.set(0, 0, Math.PI / 2); lier.position.y = 0.2;
+      roller.rotation.y = Math.sin(e * 2.4) * 0.9 + Math.sin(e * 7.3) * 0.12;
+      u.armL.rotation.set(0.42 + Math.sin(e * 6) * 0.12, 0, 0.12); u.armR.rotation.set(0.42 + Math.sin(e * 6 + 1) * 0.12, 0, -0.12);   // hands on your butt
+      u.head.rotation.x = Math.sin(e * 8) * 0.12;
+    } else if (c.kind === 'curl') {   // curled up, rocking
+      lier.rotation.set(0, 0, Math.PI / 2); lier.position.y = 0.22;
+      roller.rotation.y = 0.35 + Math.sin(e * 1.7) * 0.12;
+      u.armL.rotation.set(-1.3, 0, 0.2); u.armR.rotation.set(-1.3, 0, -0.2);
+      u.head.rotation.x = 0.3;
+    } else if (c.kind === 'bleed') {  // flat on your back, very still
+      lier.rotation.order = 'YXZ'; lier.rotation.set(-Math.PI / 2, Math.PI / 2, 0); lier.position.y = 0.13;
+      u.armL.rotation.set(0, 0, -1.1); u.armR.rotation.set(0, 0, 1.1 + (Math.sin(e * 3) > 0.97 ? 0.15 : 0));
+      if (c.puddle) c.puddle.scale.setScalar(0.1 + 0.9 * ease(Math.min(1, e / 5)));
+    } else if (c.kind === 'stuck') {  // tipped over with the beach chair, flailing
+      u.armL.rotation.set(Math.sin(e * 7) * 0.5, 0, -1.2 + Math.sin(e * 9) * 0.6); u.armR.rotation.set(Math.sin(e * 6 + 1) * 0.5, 0, 1.2 + Math.sin(e * 8) * 0.6);
+      u.head.rotation.y = Math.sin(e * 5) * 0.3;
+    }
+    // handheld therapist cam, slowly zooming in (like a kart-race replay)
+    cam.position.copy(c.cam).add(V(Math.sin(e * 0.9) * 0.02, Math.sin(e * 1.3) * 0.015, Math.cos(e * 0.7) * 0.02));
+    cam.lookAt(c.target.x + Math.sin(e * 0.5) * 0.05, c.target.y, c.target.z);
+    cam.fov = baseFov * (1 - 0.22 * ease(Math.min(1, e / 7))); cam.updateProjectionMatrix();
+  }
+
   function getUp() {
-    if (mode !== 'seated' || !session) return;
+    if (mode !== 'seated' || !session || locked) return;
     if (effect && effect.escape) { const f = effect.escape; effect = null; f(); return; }
+    const close = meter && meter.alerted;
     stand(session.i);
+    if (close) think('…made it.', 2000);
   }
   function stand(i, line) {
     closeSession(); clearTimers(); resetEffects(); roll = 0; vmPose = 'walk';
     const r = roomInfo[i];
     flyTo(r.view.clone(), r.focus, 800, () => { inRoom = i; showPrompt(i, line); });
   }
-  function gameOver() { closeSession(); clearTimers(); mode = 'over'; vmPose = 'hidden'; $over.classList.add('on'); }
-  el.querySelector('.kcl-again').addEventListener('click', (e) => {
-    e.stopPropagation(); $over.classList.remove('on'); resetEffects();
-    pos.copy(START); cam.position.copy(pos); yaw = 0; pitch = 0; cam.quaternion.copy(povQuat());
-    mode = 'walk'; vmPose = 'walk'; inRoom = -1; whereKey = ''; hidePrompt();
-  });
+  el.querySelector('.kcl-again').addEventListener('click', (e) => { e.stopPropagation(); endCut('room'); });
+  el.querySelector('.kcl-leave').addEventListener('click', (e) => { e.stopPropagation(); endCut('corridor'); });
   el.addEventListener('click', (e) => { if (e.target.closest('.kcl-escape')) getUp(); });
 
-  el._game = { sit: (i) => { if (mode === 'walk') sit(i); }, goTo: (i) => walk(route(i), roomInfo[i].focus), getUp, say: (txt) => { if (session) { addLine('you', txt); respond(txt); } } };   // handy for testing
+  el._game = { sit: (i) => { if (mode === 'walk') sit(i); }, goTo: (i) => walk(route(i), roomInfo[i].focus), getUp, say: (txt) => { if (session) { addLine('you', txt); respond(txt); } }, drain: (hp = 31) => { if (meter) meter.hp = hp; } };   // handy for testing
 
   /* ---- start ---- */
   el.querySelector('.kcl-start').addEventListener('click', () => {
@@ -678,9 +892,11 @@ function Clinic(el) {
   let drag = null, moved = 0; const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
   canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; moved = 0; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY }; moved += Math.abs(dx) + Math.abs(dy);
-    if ((mode === 'walk' || mode === 'seated') && !el.classList.contains('kcl-stuck')) { yaw += dx * 0.004; pitch = Math.max(-1.1, Math.min(1.1, pitch + dy * 0.004)); } });
+    if ((mode === 'walk' || mode === 'seated') && !locked && !el.classList.contains('kcl-stuck')) { yaw += dx * 0.004; pitch = Math.max(-1.1, Math.min(1.1, pitch + dy * 0.004)); } });
   canvas.addEventListener('pointerup', (e) => {
-    const wasDrag = moved > 6; drag = null; if (wasDrag || mode !== 'walk') return;
+    const wasDrag = moved > 6; drag = null;
+    if (cut) { if (mode === 'replay') showOver(); return; }
+    if (wasDrag || mode !== 'walk' || locked) return;
     const rc = canvas.getBoundingClientRect(); ptr.set(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1); ray.setFromCamera(ptr, cam);
     const hit = ray.intersectObjects(scene.children, true).find((h) => h.object.isMesh && h.object.visible && h.object.material && !h.object.material.transparent);
     if (!hit) return;
@@ -700,6 +916,8 @@ function Clinic(el) {
   addEventListener('keydown', (e) => {
     if (!el.classList.contains('kcl-started') || e.metaKey || e.ctrlKey) return;
     const k = e.key.toLowerCase();
+    if (cut) { if (mode === 'replay' && !cut.over) { e.preventDefault(); showOver(); } return; }
+    if (locked) return;
     if (k === 'escape') { if (mode === 'seated') { e.preventDefault(); getUp(); } return; }
     if (k === 's' && !e.repeat && mode === 'walk' && inRoom >= 0) { e.preventDefault(); sit(inRoom); return; }
     if (mode === 'walk' && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { keys[k] = true; e.preventDefault(); }
@@ -707,9 +925,10 @@ function Clinic(el) {
   addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
   addEventListener('blur', () => Object.keys(keys).forEach((k) => { keys[k] = false; }));
 
+  let baseFov = 60;
   const resize = () => {
     const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false);
-    cam.aspect = vmCam.aspect = w / h; cam.fov = vmCam.fov = w / h < 1 ? 72 : 60;
+    cam.aspect = vmCam.aspect = w / h; baseFov = w / h < 1 ? 72 : 60; if (mode !== 'replay') cam.fov = baseFov; vmCam.fov = baseFov;
     if (mode === 'intro' && w / h > 1.1) cam.setViewOffset(w * 1.3, h, w * 0.3, 0, w, h); else cam.clearViewOffset();
     cam.updateProjectionMatrix(); vmCam.updateProjectionMatrix();
   };
@@ -722,7 +941,9 @@ function Clinic(el) {
   (function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
     stepping = !!(anim && anim.step);
+    if (staggering) roll = Math.sin(now / 160) * 0.16;
     if (anim) { const k = Math.min(1, (now - anim.t0) / anim.dur); anim.run(k); if (k >= 1) anim.done(); }
+    else if (mode === 'replay' && cut) updateCut(now);
     else if (mode === 'intro') {
       // looking down into the building from above, like a cutaway drawing
       const portrait = el.clientWidth < el.clientHeight;
@@ -747,7 +968,7 @@ function Clinic(el) {
     }
     // doors swing open as you come near
     doors.forEach((d) => {
-      const near = mode !== 'intro' && Math.hypot(cam.position.x - d.at.x, cam.position.z - d.at.z) < 2.6;
+      const near = d.i === forceDoor || mode !== 'intro' && Math.hypot(cam.position.x - d.at.x, cam.position.z - d.at.z) < 2.6;
       d.open += ((near ? 1 : 0) - d.open) * Math.min(1, dt * 5);
       d.pivot.rotation.y = -d.side * d.open * 1.5;
     });
@@ -768,7 +989,7 @@ function Clinic(el) {
     people().forEach((p) => animatePerson(p, t, dt));
     rooms.forEach((r) => { r.clockHand.rotation.z = -t * 0.6; });
     renderer.clear(); renderer.render(scene, cam);
-    if (mode !== 'intro') { renderer.clearDepth(); renderer.render(vmScene, vmCam); }
+    if (mode !== 'intro' && mode !== 'replay' && mode !== 'down') { renderer.clearDepth(); renderer.render(vmScene, vmCam); }
     requestAnimationFrame(loop);
   })(last);
 }
