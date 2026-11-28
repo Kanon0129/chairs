@@ -328,14 +328,36 @@ function Pop(onChange) {
   el.className = 'kc-pop';
   el.innerHTML = `
     <div class="kc-universe"></div>
-    <canvas class="kc-pop-canvas"></canvas>
-    <figure class="kc-card"><img alt=""></figure>
-    <div class="kc-copy"><p class="kc-desc"></p></div>
-    <div class="kc-title"><h2 class="kc-name"></h2><div class="kc-title-level"></div></div>
-    <button class="kc-next-link">Not the chair for the occasion? Check out the next one <span>→</span></button>`;
+    <div class="kc-stage">
+      <canvas class="kc-pop-canvas"></canvas>
+      <figure class="kc-card"><img alt=""></figure>
+      <div class="kc-copy"><p class="kc-desc"></p></div>
+      <div class="kc-title"><h2 class="kc-name"></h2><div class="kc-title-level"></div></div>
+    </div>
+    <button class="kc-next-link"><svg class="kc-bubble" aria-hidden="true"></svg>
+      <span class="kc-next-a">Not the chair for the occasion?</span>
+      <span class="kc-next-b">Check out the next one <i>→</i></span></button>`;
   document.body.appendChild(el);
   const canvas = el.querySelector('canvas'), card = el.querySelector('.kc-card');
   el.addEventListener('scroll', () => { el.scrollTop = 0; el.scrollLeft = 0; });   // never let the layer itself scroll
+  // the jagged speech bubble behind the "next one" button
+  (function bubble() {
+    const svg = el.querySelector('.kc-bubble'), W = 280, H = 84, A = 6;
+    const pts = [];
+    const edge = (x1, y1, x2, y2, nx, ny) => {
+      const n = Math.max(2, Math.round(Math.hypot(x2 - x1, y2 - y1) / 15));
+      for (let k = 0; k < n; k++) {
+        const t = k / n, o = k % 2 ? A : -A * 0.4;
+        pts.push([x1 + (x2 - x1) * t + nx * o, y1 + (y2 - y1) * t + ny * o]);
+      }
+    };
+    edge(0, 0, W, 0, 0, -1); edge(W, 0, W, H, 1, 0);
+    edge(W, H, 70, H, 0, 1); pts.push([62, H + 6], [34, H + 30], [44, H + 4]);   // the tail
+    edge(40, H, 0, H, 0, 1); edge(0, H, 0, 0, -1, 0);
+    svg.setAttribute('viewBox', `-12 -12 ${W + 24} ${H + 48}`);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.innerHTML = `<polygon points="${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ')}"/>`;
+  })();
   const PAGES = 2, FLY = 950, COLOUR = 2400, DRAIN = 500, LEAVE = 750;
   const HOME = new THREE.Vector3(0, 0.15, 0);
   let page = 0, lockUntil = 0, wheelSum = 0, touchY = null;
@@ -432,7 +454,7 @@ function Pop(onChange) {
     const my = ++token;
     index = i; hero = h; page = 0; fly = null; closing = 0; shown = false; leaving = null; switching = false;
     setText(i);
-    el.classList.remove('kc-p2', 'ready', 'dark');
+    el.classList.remove('kc-p2', 'ready', 'dark', 'kc-out', 'kc-in');
     el.classList.add('active');
     this.isOpen = true;
     document.documentElement.classList.add('kc-lock');
@@ -446,29 +468,38 @@ function Pop(onChange) {
     place(tpl, fromScreen(snap), snap && snap.rot);
   };
 
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   this.next = async () => {
     if (!this.isOpen || closing || switching || !model) return;
     switching = true;
     const my = ++token, j = (index + 1) % N;
-    el.classList.remove('ready', 'kc-p2'); page = 0;
-    // the current chair drains back to white and drifts off to the left
-    leaving = { obj: model, dial, t0: performance.now(), x: model.position.x, s: model.scale.x, w: dial.uWhite.value };
-    model = null; fly = null;
-    index = j;
-    setTimeout(() => setText(j), 350);
-    unlock(j); onChange && onChange();
+    const tplP = loadModel(j);
+    page = 0;
+    el.classList.add('kc-out');                       // current screen slides off to the left
+    el.classList.remove('kc-p2');
     hero && hero.goTo(j);
-    const tpl = await loadModel(j);
-    if (my !== token || closing) return;
-    const rot = new THREE.Euler(0, -1.1, 0);
-    place(tpl, { pos: new THREE.Vector3(4.8, HOME.y, 0), scale: 0.55 }, rot);
+    unlock(j); onChange && onChange();
+    await wait(560);
+    const tpl = await tplP;
+    if (my !== token || closing) { switching = false; return; }
+    if (model) scene.remove(model);
+    index = j;
+    setText(j);
+    place(tpl, { pos: HOME.clone(), scale: 1 }, new THREE.Euler(0, -0.5, 0));
+    fly = null; settledAt = performance.now(); colourAt = settledAt + 250;
+    // jump the stage to the right without animating, then slide it in
+    el.classList.add('kc-instant', 'kc-in');
+    el.classList.remove('kc-out');
+    void el.offsetWidth;
+    el.classList.remove('kc-instant', 'kc-in');
     switching = false;
   };
 
   this.close = () => {
     if (!this.isOpen || closing) return;
     closing = performance.now();
-    el.classList.remove('ready', 'dark', 'kc-p2', 'open');
+    el.classList.remove('ready', 'dark', 'kc-p2', 'open', 'kc-out', 'kc-in');
+    switching = false;
     page = 0;
     const back = fromScreen(hero && hero.snapshot());
     if (model) fly = { t0: closing + DRAIN * 0.5, from: { pos: model.position.clone(), scale: model.scale.x }, to: back, home: true };
@@ -513,7 +544,7 @@ function Pop(onChange) {
         const p = Math.min(1, Math.max(0, (now - fly.t0) / FLY)), e = easeIO(p);
         model.position.lerpVectors(fly.from.pos, fly.to.pos, e);
         model.scale.setScalar(fly.from.scale + (fly.to.scale - fly.from.scale) * e);
-        if (!fly.home && p > 0.55 && !colourAt) colourAt = now;          // start the colour as it settles
+        if (!fly.home && p > 0.12 && !colourAt) colourAt = now;          // the colour starts almost as soon as it lifts off
         if (p >= 1) { if (fly.home) { renderer.render(scene, cam); finishClose(); return; } fly = null; settledAt = now; }
       } else if (settledAt) {
         model.position.y = HOME.y + Math.sin((now - settledAt) / 760) * 0.07;   // gentle float once it lands
@@ -526,11 +557,11 @@ function Pop(onChange) {
       // 2. a slow, even dissolve from white into the real materials
       let rv;
       if (closing) rv = Math.max(0, 1 - (now - closing) / DRAIN) * (colourAt ? Math.min(1, (closing - colourAt) / COLOUR) : 0);
-      else rv = !colourAt ? 0 : reduceMotion ? 1 : Math.min(1, (now - colourAt) / COLOUR);
+      else rv = !colourAt ? 0 : reduceMotion ? 1 : Math.min(1, Math.max(0, (now - colourAt) / COLOUR));
       dial.uWhite.value = 1 - easeSine(rv);
       dial.uGlow.value = Math.sin(Math.PI * rv);
       // 3. fully coloured → black universe + text
-      if (rv > 0.85 && !closing && !el.classList.contains('ready')) el.classList.add('ready', 'dark');
+      if (rv >= 0.98 && !closing && !switching && !el.classList.contains('ready')) el.classList.add('ready', 'dark');
     }
     renderer.render(scene, cam);
     if (!shown && model) { shown = true; hero && hero.hide(true); }   // hide the preview only once ours is drawn on top
@@ -550,6 +581,7 @@ const DEFAULT_PAGE = {
   explore: 'We have plenty of uncomfortable chairs you can choose from. Explore the full line up!',
   lineupLabel: 'The line-up',
   band: 'Train yourself up for real therapy',
+  band2: 'Choose your seat',
 };
 const PAGE = Object.assign({}, DEFAULT_PAGE, window.KS_PAGE || {});
 
@@ -574,7 +606,7 @@ function Page(el) {
         <section class="kc-cell kc-counter"><div class="kc-label">Discomfort level</div><div class="kc-digits kc-now"></div><span class="kc-of">/ 10</span></section>
       </div>
     </div>
-    <footer class="kc-cell kc-band"><div class="kc-band-in">${Array(8).fill(`<span>${esc(PAGE.band)}</span><span>✳</span><span>${esc(PAGE.title)}</span><span>✳</span>`).join('')}</div></footer>`;
+    <footer class="kc-cell kc-band"><div class="kc-band-in">${Array(8).fill(`<span>${esc(PAGE.band)}</span><span>✳</span><span>${esc(PAGE.band2)}</span><span>✳</span>`).join('')}</div></footer>`;
 
   // the giant title always fills the full width
   const big = el.querySelector('.kc-big');
