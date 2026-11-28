@@ -44,6 +44,7 @@ const BASE = new URL('./', import.meta.url).href;
 const url = (p) => (/^(https?:)?\/\//.test(p) || p.startsWith('/') ? p : new URL(p, BASE).href);
 const pad = (n) => String(n).padStart(2, '0');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const marks = (s) => esc(s).replace(/\*(.+?)\*/g, '<mark>$1</mark>');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- which chairs have been explored ---------- */
@@ -188,13 +189,10 @@ function Hero(el, pop) {
     <div class="kc-view">
       <div class="kc-shadow"></div>
       <canvas class="kc-canvas" aria-label="3D chair, click to explore"></canvas>
-      <div class="kc-veil"><span>Click to preview</span></div>
+      <div class="kc-veil"></div>
       <button class="kc-arrow kc-prev" aria-label="Previous chair"><svg viewBox="0 0 24 48"><polyline points="18,4 6,24 18,44"/></svg></button>
       <button class="kc-arrow kc-next" aria-label="Next chair"><svg viewBox="0 0 24 48"><polyline points="6,4 18,24 6,44"/></svg></button>
       <div class="kc-loading">Loading</div>
-    </div>
-    <div class="kc-inv">
-      <div class="kc-inv-name"></div>
     </div>`;
   const fb = el.closest('.fe-block');
   if (fb) { const fit = () => { el.style.height = fb.clientHeight + 'px'; }; fit(); new ResizeObserver(fit).observe(fb); }
@@ -202,14 +200,14 @@ function Hero(el, pop) {
   const view = el.querySelector('.kc-view'), canvas = el.querySelector('canvas'), shadow = el.querySelector('.kc-shadow');
   const renderer = makeRenderer(canvas), scene = makeScene(renderer);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-  const $load = el.querySelector('.kc-loading'), $name = el.querySelector('.kc-inv-name');
+  const $load = el.querySelector('.kc-loading');
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));   // the canvas is extra big so the chair can grow out of the box
 
-  let index = 0, cur = null, busy = false, visible = true, spin = 0, vel = 0, down = null;
+  let index = 0, cur = null, busy = false, visible = true, spin = 0, vel = 0, down = null, hovering = false, grow = 1;
   const pivots = {};
   const pivot = (i) => loadModel(i).then((tpl) => pivots[i] || (pivots[i] = new THREE.Group().add(WHITE_IN_CAROUSEL ? whiteClone(tpl) : tpl.clone())));
 
   this.label = () => {
-    $name.textContent = CHAIRS[index].name;
     el.dispatchEvent(new CustomEvent('kc-change', { detail: index, bubbles: true }));
   };
 
@@ -249,7 +247,7 @@ function Hero(el, pop) {
     const dist = cam.position.distanceTo(wp);
     return {
       x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height,
-      ppu: r.height / (2 * dist * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))),
+      ppu: cur.scale.x * r.height / (2 * dist * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))),   // includes the hover swell
       rot: cur.rotation.clone(),
     };
   };
@@ -272,24 +270,32 @@ function Hero(el, pop) {
     ray.setFromCamera(ptr, cam);
     return ray.intersectObject(cur.getObjectByName('hit')).length > 0;
   }
-  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, last: e.clientX, drag: false }; });
+  const inBox = (e) => view.contains(e.target) && !e.target.closest('button');
+  view.addEventListener('pointerdown', (e) => { if (inBox(e)) down = { x: e.clientX, last: e.clientX, drag: false }; });
   addEventListener('pointermove', (e) => {
     if (down) {
       if (Math.abs(e.clientX - down.x) > 6) down.drag = true;
       if (down.drag && cur) { vel = (e.clientX - down.last) * 0.012; cur.rotation.y += vel; }
       down.last = e.clientX;
-    } else if (e.target === canvas) canvas.style.cursor = over(e) ? 'pointer' : '';
+      return;
+    }
+    hovering = inBox(e) && over(e);
+    view.style.cursor = hovering ? 'pointer' : '';
   });
+  view.addEventListener('pointerleave', () => { hovering = false; });
   addEventListener('pointerup', (e) => {
-    if (down && !down.drag && e.target === canvas && over(e) && !busy) pop.open(index, self);
+    if (down && !down.drag && inBox(e) && over(e) && !busy) pop.open(index, self);
     down = null;
   });
 
   new IntersectionObserver(([en]) => { visible = en.isIntersecting; }).observe(el);
   const resize = () => {
-    const w = view.clientWidth, h = view.clientHeight;
-    if (!w || !h) return;
-    renderer.setSize(w, h, false); fitCamera(cam, w, h);
+    const w = view.clientWidth, h = view.clientHeight, cw = canvas.clientWidth, ch = canvas.clientHeight;
+    if (!w || !h || !cw || !ch) return;
+    renderer.setSize(cw, ch, false);
+    cam.fov = 30; fitCamera(cam, w, h, 5.6, 2.55);              // frame the chair to the box (bigger than before)...
+    cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(15)) * ch / h));
+    cam.aspect = cw / ch; cam.updateProjectionMatrix();         // ...while the canvas reaches past the box edges
   };
   new ResizeObserver(resize).observe(view); resize();
 
@@ -304,8 +310,12 @@ function Hero(el, pop) {
       c.position.y = 0.06 + bob * 0.09;
       c.rotation.x = Math.sin(t * 0.6) * 0.05;
       c.rotation.z = Math.sin(t * 0.8) * 0.035;
-      if (!down) c.rotation.y += dt * (reduceMotion ? 0.15 : 0.45 + spin) + vel;
+      if (!down) c.rotation.y += dt * (reduceMotion ? 0.15 : 0.45 + spin + (c === cur ? (grow - 1) * 0.8 : 0)) + vel;
+      if (c === cur && !busy) c.scale.setScalar(grow);
     }
+    // hover: the chair swells and breaks out of its box
+    grow += ((hovering && !busy ? 1.9 : 1) - grow) * (1 - Math.exp(-dt * 5));
+    el.classList.toggle('kc-lift', grow > 1.02);
     shadow.style.transform = `translateX(-50%) scale(${1 - bob * 0.12})`;
     shadow.style.opacity = 0.32 - bob * 0.08;
     renderer.render(scene, cam);
@@ -590,7 +600,7 @@ const DEFAULT_PAGE = {
   overviewLabel: 'Overview',
   overview: 'Some people know they could use a therapist but put off seeing one because sticking with their old habits feels much easier than opening up, facing what they’ve been avoiding, realising they might have some shit to sort out, and then actually putting in the effort to do something about it.',
   lead2: 'Sounds like you?',
-  kicker: 'Well, my friend, you might need to learn how to sit with discomfort.',
+  kicker: 'Well, my friend, you might need to learn how to *sit with discomfort*.',   // words in *stars* get the black highlight
   exploreLabel: 'Explore the chairs',
   explore: 'We have plenty of uncomfortable chairs you can choose from. Explore the full line up!',
   lineupLabel: 'The line-up',
@@ -611,7 +621,7 @@ function Page(el) {
       <div class="kc-col kc-col-l">
         <section class="kc-cell kc-overview">
           <p class="kc-lead">${esc(PAGE.overview)}</p>
-          <p class="kc-lead kc-lead2">${esc(PAGE.lead2)} <mark>${esc(PAGE.kicker)}</mark></p></section>
+          <p class="kc-lead kc-lead2">${esc(PAGE.lead2)} ${marks(PAGE.kicker)}</p></section>
       </div>
       <div class="kc-col kc-col-m"><div class="ks-chairs"></div></div>
       <div class="kc-col kc-col-r">
