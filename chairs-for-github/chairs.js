@@ -586,7 +586,7 @@ function Pop(onChange) {
 const DEFAULT_PAGE = {
   title: 'Sit with discomfort',
   overviewLabel: 'Overview',
-  overview: 'Do you know you could use a therapist but keep putting it off because sticking with your old habits feels easier than ripping your heart open, facing the things you’ve been avoiding, realising you might have some shit to sort out and then being forced to actually do something about it?',
+  overview: 'Do you know you could use a therapist but put off visiting one because sticking with old habits feels easier than facing emotions you’ve been avoiding, realising you have some shit to sort out and then having to actually do something about it?',
   kicker: 'Well, my friend, you might need to learn how to sit with discomfort.',
   exploreLabel: 'Explore the chairs',
   explore: 'We have plenty of uncomfortable chairs you can choose from. Explore the full line up!',
