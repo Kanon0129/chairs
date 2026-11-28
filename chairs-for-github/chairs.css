@@ -186,9 +186,9 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 .kc-lead mark { background: var(--kc-ink); color: var(--kc-yellow); padding: .1em .25em; box-decoration-break: clone; -webkit-box-decoration-break: clone; font-weight: 700; }
 
 /* giant title band */
-.kc-head { flex: none; border-bottom: var(--kc-line); padding: clamp(14px, 2.4vh, 28px) 14px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.kc-head { flex: none; border-bottom: var(--kc-line); padding: 20px; overflow: hidden; display: flex; align-items: center; justify-content: flex-start; }
 .kc-big {
-  margin: 0 !important; white-space: nowrap; display: inline-block;
+  margin: 0; white-space: nowrap; display: inline-block; flex: none;
   font-family: var(--kc-headfont) !important; font-weight: 700 !important; color: var(--kc-ink) !important;
   text-transform: uppercase !important; line-height: .74 !important; letter-spacing: -.012em !important;
   font-kerning: normal; word-spacing: .02em;
