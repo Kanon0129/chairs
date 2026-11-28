@@ -318,7 +318,7 @@ function Hero(el, pop) {
       if (c === cur && !busy) c.scale.setScalar(grow);
     }
     // hover: the chair swells and breaks out of its box
-    grow += ((hovering && !busy ? 2.1 : 1) - grow) * (1 - Math.exp(-dt * 5));
+    grow += ((hovering && !busy ? 1.55 : 1) - grow) * (1 - Math.exp(-dt * 5));
     el.classList.toggle('kc-lift', grow > 1.02);
     shadow.style.transform = `translateX(-50%) scale(${1 - bob * 0.12})`;
     shadow.style.opacity = 0.32 - bob * 0.08;
@@ -672,7 +672,7 @@ function Page(el) {
     document.body.appendChild(corner);
     let hideT = setTimeout(() => corner.classList.remove('on'), 2600);
     addEventListener('pointermove', (e) => {
-      const near = e.clientX < 170 && e.clientY < 170;
+      const near = e.clientX < 130 && e.clientY < 130;
       if (near) { clearTimeout(hideT); corner.classList.add('on'); }
       else if (corner.classList.contains('on')) { clearTimeout(hideT); hideT = setTimeout(() => corner.classList.remove('on'), 500); }
     });
