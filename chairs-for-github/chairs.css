@@ -295,3 +295,16 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 
 /* gap before "Sounds like you?" */
 .kc-lead2 { margin-top: .8em !important; }
+
+/* the chair's writing: first part with the chair + studio photo, the rest with the in-use photo */
+.kc-copy { display: grid; }
+.kc-copy .kc-desc { grid-area: 1 / 1; }
+.kc-pop.ready .kc-copy .kc-desc-b, .kc-pop.ready.kc-pg2 .kc-copy .kc-desc-a { opacity: 0; visibility: hidden; transform: translateY(-18px); transition: opacity .35s, transform .5s, visibility 0s linear .35s; }
+.kc-pop.ready.kc-pg2 .kc-copy .kc-desc-b { opacity: 1; visibility: visible; transform: none; transition: opacity .7s .3s, transform .9s cubic-bezier(.2,.8,.2,1) .3s, visibility 0s; }
+
+/* shop links: underlined name with an arrow */
+.kc-title .kc-shop { pointer-events: auto; color: inherit !important; text-decoration: underline; text-decoration-thickness: .06em; text-underline-offset: .08em; }
+.kc-title .kc-shop span { font-size: .45em; vertical-align: super; margin-left: .12em; text-decoration: none; display: inline-block; transition: transform .2s; }
+.kc-title .kc-shop:hover span { transform: translate(3px, -3px); }
+.kc-shoplink { text-decoration: underline; text-underline-offset: 2px; cursor: alias; }
+.kc-shoplink:hover { text-decoration-thickness: 2px; }
