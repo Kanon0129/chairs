@@ -9,26 +9,29 @@ import { mergeVertices } from 'https://esm.sh/three@0.170.0/examples/jsm/utils/B
 /* ------------------------------------------------------------------
    EDIT HERE: the chairs, in order.
    level = discomfort level out of 10.
+   In text, " | " marks where it splits: the rest appears with the in-use photo.
+   link = optional shop link (shows as an underlined name with ↗).
 ------------------------------------------------------------------- */
 const DEFAULT_CHAIRS = [
   { id: 'folding', name: 'The standard folding chair', level: 6,
     model: '../fart-full.glb', full: '../fart-full.glb', image: 'images/folding.webp', use: 'images/folding-use.webp',
-    text: 'It’d be convenient not to dig into why you react the way you do. But guess what? This folding chair was convenient too, and look how hard it is on your arse. Put the work in on this seat now and you might be more comfortable in the future.' },
+    text: 'It’d be convenient not to dig into why you react the way you do. But guess what? This folding chair was convenient too, and look how hard it is on your arse. | Put the work in on this seat now and you might be more comfortable in the future.' },
   { id: 'beach', name: 'The beach chair', level: 5,
     model: 'models/beach.glb', full: '../beach-full.glb', image: 'images/beach.webp', use: 'images/beach-use.webp',
-    text: 'Need to talk about the growing gap between you and Sarah? This chair has some too! Tell your therapist what happened while trying not to accidentally push your hands through the gaps in this seat.' },
+    text: 'Need to talk about the growing gap between you and Sarah? This chair has some too! | Tell your therapist what happened while trying not to accidentally push your hands through the gaps in this seat.' },
   { id: 'cafe', name: 'The fancy café chair', level: 6,
     model: 'models/cafe.glb', full: '../cafe-full.glb', image: 'images/cafe.webp', use: 'images/cafe-use.webp',
-    text: 'Designed to make you question where you’re supposed to sit, these chairs are perfect for unpacking awkward topics. Confess you used to fancy your sister while you and your therapist awkwardly ignore the fact that you’re sitting on the table because you thought it was the chair.' },
+    text: 'Designed to make you question where you’re supposed to sit, these chairs are perfect for unpacking awkward topics. | Confess you used to fancy your sister while you and your therapist awkwardly ignore the fact that you’re sitting on the table because you thought it was the chair.' },
   { id: 'spiky', name: 'The spiky chair', level: 9,
     model: 'models/spiky.glb', full: '../spiky-full.glb', image: 'images/spiky.webp', use: 'images/spiky-use.webp',
-    text: 'This one’s for the dissecting the real painful stuff. Get talking about touchy-feely topics like your past while the chair pokes you from every angle. If you start getting teary-eyed, just blame it on the physical pain of sitting on the chair!' },
+    text: 'This one’s for the dissecting the real painful stuff. Get talking about touchy-feely topics like your past while the chair pokes you from every angle. | If you start getting teary-eyed, just blame it on the physical pain of sitting on the chair!' },
   { id: 'wooden', name: 'The contemporary wavy wooden art chair', level: 7,
+    link: 'https://www.etsy.com/uk/listing/4432699692/parametric-modern-chair-collection-1',
     model: 'models/wooden.glb', full: '../wooden-full.glb', image: 'images/wooden.webp', use: 'images/wooden-use.webp',
-    text: 'This chair might be nice to look at, but you’ll soon figure out it’s not particularly interested in making sitting easy for you. Maybe it’ll teach you a thing or two about leaving things that aren’t serving you.' },
+    text: 'This chair might be nice to look at, but you’ll soon figure out it’s not particularly interested in making sitting easy for you. | Maybe it’ll teach you a thing or two about leaving things that aren’t serving you.' },
   { id: 'cuck', name: 'The cuck chair', level: 8,
     model: 'models/cuck.glb', full: '../cuck-full.glb', image: 'images/cuck.webp', use: 'images/cuck-use.webp',
-    text: 'If you’re a control freak, this chair is going to be a hard one for you (no pun intended). Perfect for practising letting go of the situation and leaving it in other people’s hands, because sometimes the wise thing to do is sit back and watch. Keep your hands on the gear stick n just enjoy the ride mannn.' },
+    text: 'If you’re a control freak, this chair is going to be a hard one for you (no pun intended). Perfect for practising letting go of the situation and leaving it in other people’s hands, because sometimes the wise thing to do is sit back and watch. | Keep your hands on the gear stick n just enjoy the ride mannn.' },
 ];
 const CHAIRS = window.KS_CHAIRS || DEFAULT_CHAIRS;
 const N = CHAIRS.length;
@@ -345,7 +348,7 @@ function Pop(onChange) {
         <figure class="kc-card"><img alt=""></figure>
       </div>
       <div class="kc-scrollhint"><span>Scroll</span><i></i></div>
-      <div class="kc-copy"><p class="kc-desc"></p></div>
+      <div class="kc-copy"><p class="kc-desc kc-desc-a"></p><p class="kc-desc kc-desc-b"></p></div>
       <div class="kc-title"><h2 class="kc-name"></h2><div class="kc-title-level"></div></div>
     </div>
     <button class="kc-next-link"><svg class="kc-bubble" aria-hidden="true"></svg>
@@ -448,9 +451,13 @@ function Pop(onChange) {
   function setText(i) {
     const c = CHAIRS[i];
     const $n = el.querySelector('.kc-name');
-    $n.textContent = c.name;
+    $n.innerHTML = c.link
+      ? `<a class="kc-shop" href="${esc(c.link)}" target="_blank" rel="noopener">${esc(c.name)}<span>↗</span></a>`
+      : esc(c.name);
     el.querySelector('.kc-title-level').innerHTML = levelBar(c.level);
-    el.querySelector('.kc-desc').textContent = c.text;
+    const [t1, t2] = c.text.split(' | ');
+    el.querySelector('.kc-desc-a').textContent = t1;
+    el.querySelector('.kc-desc-b').textContent = t2 || '';
     const [a, b] = cards.map((f) => f.querySelector('img'));
     a.src = url(c.image); a.alt = c.name;
     b.src = url(c.use || c.image); b.alt = c.name + ' in use';
@@ -627,7 +634,7 @@ function Page(el) {
       <div class="kc-col kc-col-r">
         <section class="kc-cell"><div class="kc-label">${esc(PAGE.exploreLabel)}</div><p class="kc-p">${esc(PAGE.explore)}</p></section>
         <section class="kc-cell kc-lineup"><div class="kc-label">${esc(PAGE.lineupLabel)}</div>
-          <ol>${CHAIRS.map((c, i) => `<li><button data-i="${i}"><span class="kc-ln">${pad(i + 1)}</span><span class="kc-lname">${esc(c.name)}</span><span class="kc-ldots"></span><span class="kc-llvl">${c.level}/10</span></button></li>`).join('')}</ol></section>
+          <ol>${CHAIRS.map((c, i) => `<li><button data-i="${i}"><span class="kc-ln">${pad(i + 1)}</span><span class="kc-lname">${c.link ? `<span class="kc-shoplink" data-href="${esc(c.link)}" role="link" tabindex="0">${esc(c.name)} ↗</span>` : esc(c.name)}</span><span class="kc-ldots"></span><span class="kc-llvl">${c.level}/10</span></button></li>`).join('')}</ol></section>
         <section class="kc-cell kc-counter"><div class="kc-label">Discomfort level</div><div class="kc-digits kc-now"></div><span class="kc-of">/ 10</span></section>
       </div>
     </div>
@@ -659,7 +666,11 @@ function Page(el) {
     rows.forEach((r, j) => r.classList.toggle('on', j === i));
     now.innerHTML = digits(pad(CHAIRS[i].level));
   });
-  this.bind = (hero) => rows.forEach((r) => r.addEventListener('click', () => hero.goTo(+r.dataset.i)));
+  this.bind = (hero) => rows.forEach((r) => r.addEventListener('click', (e) => {
+    const shop = e.target.closest('.kc-shoplink');
+    if (shop) { e.stopPropagation(); window.open(shop.dataset.href, '_blank', 'noopener'); return; }
+    hero.goTo(+r.dataset.i);
+  }));
 }
 
 /* ---------- start ---------- */
