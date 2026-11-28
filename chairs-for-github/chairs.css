@@ -40,67 +40,65 @@
 .kc-inv-name { min-height: 1.3em; }
 .kc-hint { font-size: 10px; opacity: .6; animation: kc-blink 1.6s steps(2) infinite; }
 
-/* ---------- 2. pop-up ---------- */
+/* ---------- 2. pop-up: full-bleed black universe ---------- */
 html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 .kc-pop {
   position: fixed; inset: 0; z-index: 100000; overflow: hidden; color: #fff;
-  font-family: var(--kc-body, "IBM Plex Mono", ui-monospace, monospace); text-transform: uppercase;
+  font-family: var(--kc-body, ibm-plex-mono-hzqeax, "IBM Plex Mono", ui-monospace, monospace); text-transform: uppercase;
   background: rgba(0,0,0,0);
   -webkit-backdrop-filter: blur(0px); backdrop-filter: blur(0px);
-  opacity: 0; visibility: hidden; cursor: zoom-out;
+  opacity: 0; visibility: hidden;
   transition: opacity .4s, background .5s, backdrop-filter .5s, -webkit-backdrop-filter .5s, visibility 0s .5s;
 }
+/* step 1: site blurs and dims while the chair renders */
 .kc-pop.open {
-  opacity: 1; visibility: visible; background: rgba(0,0,0,.62);
-  -webkit-backdrop-filter: blur(18px) saturate(.8); backdrop-filter: blur(18px) saturate(.8);
-  transition: opacity .35s, background .5s, backdrop-filter .5s, -webkit-backdrop-filter .5s;
+  opacity: 1; visibility: visible; background: rgba(0,0,0,.45);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  transition: opacity .3s, background .5s, backdrop-filter .5s, -webkit-backdrop-filter .5s;
 }
+/* step 2: fully black universe */
+.kc-universe {
+  position: absolute; inset: 0; opacity: 0; transition: opacity 1.1s ease;
+  background: radial-gradient(circle at 50% 46%, #2c2c2c 0%, #0e0e0e 34%, #000 66%);
+}
+.kc-universe::after {
+  content: ""; position: absolute; left: 50%; top: 46%; width: min(70vw, 900px); aspect-ratio: 1; transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(255,255,255,.16), rgba(255,255,255,.04) 60%, transparent);
+  animation: kc-pulse 5s ease-in-out infinite;
+}
+@keyframes kc-pulse { 50% { opacity: .5; } }
+.kc-pop.ready .kc-universe { opacity: 1; }
+.kc-pop-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: zoom-out; touch-action: none;
+  transition: transform 1s cubic-bezier(.65,0,.25,1), opacity .8s, filter .8s;
+}
+.kc-pop.kc-p2 .kc-pop-canvas { transform: translateY(-38vh) scale(.8); opacity: .18; filter: blur(4px); }
 
-/* a column of frames on one centre line; scrolling slides it up */
-.kc-track {
-  position: absolute; left: 50%; top: calc(50% - var(--fh) / 2); width: var(--fw); margin-left: calc(var(--fw) / -2);
-  display: flex; flex-direction: column; gap: var(--gap);
-  transition: transform .9s cubic-bezier(.65,0,.25,1);
+/* the photo slides up over the universe */
+.kc-card {
+  position: absolute; left: 50%; top: 50%; z-index: 2; margin: 0;
+  width: min(54vw, 860px, 120vh); aspect-ratio: 1619 / 971; border-radius: 4px; overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.18), 0 40px 120px rgba(0,0,0,.8);
+  transform: translate(-50%, 70vh); opacity: 0; pointer-events: none;
+  transition: transform 1s cubic-bezier(.65,0,.25,1), opacity .6s;
 }
-.kc-frame {
-  position: relative; flex: none; width: var(--fw); height: var(--fh); overflow: hidden; cursor: auto;
-  background: #000; border-radius: 4px;
-  box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 30px 90px rgba(0,0,0,.55);
-  opacity: .35; transform: scale(.94);
-  transition: opacity .7s, transform .9s cubic-bezier(.65,0,.25,1);
-}
-.kc-frame.cur { opacity: 1; transform: none; }
-.kc-frame:not(.cur) { cursor: pointer; }
-.kc-instant .kc-track, .kc-instant .kc-frame { transition: none !important; }
-.kc-world {                                   /* the black world with a white glow */
-  position: absolute; inset: 0;
-  background: radial-gradient(circle at 50% 46%, #3a3a3a 0%, #121212 32%, #000 62%);
-}
-.kc-world::after {
-  content: ""; position: absolute; left: 50%; top: 46%; width: 85%; aspect-ratio: 1; transform: translate(-50%, -50%);
-  background: radial-gradient(closest-side, rgba(255,255,255,.22), rgba(255,255,255,.05) 60%, transparent);
-  animation: kc-pulse 4.5s ease-in-out infinite;
-}
-@keyframes kc-pulse { 50% { opacity: .55; } }
-.kc-f1 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
-.kc-f2 img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kc-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kc-pop.kc-p2 .kc-card { transform: translate(-50%, -50%); opacity: 1; pointer-events: auto; }
 
-/* big title bottom-left, discomfort straight under it */
-.kc-title { position: absolute; left: 4vw; bottom: 5vh; z-index: 2; max-width: 44vw; pointer-events: none; }
+/* text: paragraph top-right, big title + discomfort bottom-left */
+.kc-copy { position: absolute; right: 4vw; top: 7vh; width: min(26vw, 380px); z-index: 3; pointer-events: none; }
+.kc-desc { margin: 0 !important; color: #fff !important; font-family: inherit !important; text-transform: uppercase !important; font-size: 14px !important; line-height: 1.5 !important; }
+.kc-title { position: absolute; left: 4vw; bottom: 5vh; z-index: 3; max-width: 50vw; pointer-events: none; }
 .kc-name {
-  margin: 0 0 .35em !important; color: #fff !important; text-transform: uppercase !important;
-  font-family: var(--kc-head, "Nimbus Sans Narrow", "Arial Narrow", sans-serif) !important; font-weight: 700 !important;
-  font-size: clamp(40px, 6.4vw, 112px) !important; line-height: .86 !important; letter-spacing: -.04em !important;
+  margin: 0 0 .3em !important; color: #fff !important; text-transform: uppercase !important;
+  font-family: var(--kc-head, nimbus-sans-narrow-m5f8vv, "Nimbus Sans Narrow", "Arial Narrow", sans-serif) !important; font-weight: 700 !important;
+  font-size: clamp(44px, 7vw, 124px) !important; line-height: .86 !important; letter-spacing: -.04em !important;
 }
-/* your writing, all together on the right */
-.kc-copy { position: absolute; right: 4vw; top: 50%; transform: translateY(-50%); width: min(25vw, 360px); z-index: 2; pointer-events: none; }
-.kc-desc { margin: 0 !important; color: #fff !important; font-family: inherit !important; text-transform: uppercase !important; font-size: 15px !important; line-height: 1.5 !important; }
-
 .kc-title > *, .kc-copy > * { opacity: 0; transform: translateY(26px); filter: blur(6px); transition: opacity .6s, transform .8s cubic-bezier(.2,.8,.2,1), filter .6s; }
-.kc-pop.open .kc-title > *, .kc-pop.open .kc-copy > * { opacity: 1; transform: none; filter: none; }
-.kc-pop.open .kc-name { transition-delay: .35s; }
-.kc-pop.open .kc-title-level { transition-delay: .5s; }
-.kc-pop.open .kc-desc { transition-delay: .6s; }
+.kc-pop.ready .kc-title > *, .kc-pop.ready .kc-copy > * { opacity: 1; transform: none; filter: none; }
+.kc-pop.ready .kc-name { transition-delay: .3s; }
+.kc-pop.ready .kc-title-level { transition-delay: .45s; }
+.kc-pop.ready .kc-desc { transition-delay: .55s; }
 
 /* discomfort bar */
 .kc-level { display: inline-flex; align-items: center; gap: 12px; font-size: 12px; letter-spacing: .1em; }
@@ -110,18 +108,16 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
   background: #fff; transform-origin: left; transform: scaleX(0);
   transition: transform 1s cubic-bezier(.2,.8,.2,1) .7s;
 }
-.kc-pop.open .kc-bar b { transform: scaleX(1); }
+.kc-pop.ready .kc-bar b { transform: scaleX(1); }
 
 @media (max-width: 767px) {
-  .kc-track { top: 12vh; }
+  .kc-card { width: 90vw; }
+  .kc-copy { left: 6vw; right: 6vw; width: auto; top: 5vh; }
+  .kc-desc { font-size: 12px !important; }
   .kc-title { left: 6vw; right: 6vw; bottom: 4vh; max-width: none; }
   .kc-name { font-size: 40px !important; }
-  .kc-copy { left: 6vw; right: 6vw; width: auto; top: auto; bottom: calc(4vh + 110px); transform: none; }
-  .kc-desc { font-size: 12px !important; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .kc-hint, .kc-world::after { animation: none; }
-}
+@media (prefers-reduced-motion: reduce) { .kc-hint, .kc-universe::after { animation: none; } }
 
 /* ---------- 3. the page: dotted grid (King Solomon's Baby style) ---------- */
 .kc-page {
