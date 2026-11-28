@@ -206,6 +206,7 @@ function Hero(el, pop) {
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
   const $load = el.querySelector('.kc-loading');
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));   // the canvas is extra big so the chair can grow out of the box
+  renderer.autoClear = false;
 
   let index = 0, cur = null, busy = false, visible = true, spin = 0, vel = 0, down = null, hovering = false, grow = 1;
   const pivots = {};
@@ -322,7 +323,16 @@ function Hero(el, pop) {
     el.classList.toggle('kc-lift', grow > 1.02);
     shadow.style.transform = `translateX(-50%) scale(${1 - bob * 0.12})`;
     shadow.style.opacity = 0.32 - bob * 0.08;
+    // while switching chairs, only draw inside the square so they slide in/out through its edges
+    renderer.setScissorTest(false);
+    renderer.clear();
+    if (busy) {
+      const c = canvas.getBoundingClientRect(), v = view.getBoundingClientRect();
+      renderer.setScissorTest(true);
+      renderer.setScissor(v.left - c.left, c.bottom - v.bottom, v.width, v.height);
+    }
     renderer.render(scene, cam);
+    renderer.setScissorTest(false);
   };
   this.label(); show(0);
 }
