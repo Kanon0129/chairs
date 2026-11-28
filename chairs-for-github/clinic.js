@@ -436,7 +436,7 @@ Object.assign(MAT, {
   china: flat(0xf7f6f2, 0.25), coffee: flat(0x24130a, 0.15), cork: flat(0x8a6440, 1), succ: flat(0x93b08c, 0.8),
   zig: new THREE.MeshStandardMaterial({ map: zigzag, roughness: 0.6 }), beige: flat(0xd9d0bb, 0.7),
   blind: new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.6, transparent: true, opacity: 0.62, side: THREE.DoubleSide }),
-  roomFloor: new THREE.MeshStandardMaterial({ map: woodFloor, roughness: 0.55 }), skirt: flat(0xf3eee4, 0.6),
+  roomFloor: new THREE.MeshStandardMaterial({ map: woodFloor, roughness: 0.55 }), skirt: flat(0xf3eee4, 0.6), steel: flat(0xc9ccd0, 0.28, 0.9),
 });
 
 /* ---------- simple furniture ---------- */
@@ -465,21 +465,22 @@ function clock() {
 
 /* ---------- people: plain, deadpan, low-poly ---------- */
 /* ---------- door plaque: room number, chair name (wrapped), discomfort level ---------- */
-function doorPlaque(i, r) {
-  const W = 0.9, H = 0.7;
-  const tex = canvasTex(460, 358, (g, cw, ch) => {
-    g.fillStyle = '#ece93a'; g.fillRect(0, 0, cw, ch); g.fillStyle = '#111'; g.textBaseline = 'top';
-    g.font = `400 30px "Helvetica Neue", Arial, sans-serif`; g.fillText(`ROOM ${pad(i + 1)}`, 28, 26);
-    g.fillRect(28, 66, cw - 56, 3);
-    g.font = `700 46px "Helvetica Neue", Arial, sans-serif`;
-    const words = r.name.toUpperCase().split(' '), lines = []; let line = '';
-    words.forEach((w) => { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > cw - 56 && line) { lines.push(line); line = w; } else line = t; });
-    lines.push(line);
-    lines.forEach((l, k) => g.fillText(l, 28, 88 + k * 50));
-    g.font = `400 22px "Helvetica Neue", Arial, sans-serif`; g.fillText('DISCOMFORT', 28, ch - 52);
-    for (let k = 0; k < 10; k++) { g.fillStyle = k < r.level ? '#111' : 'rgba(0,0,0,.18)'; g.fillRect(190 + k * 24, ch - 54, 18, 24); }
+function doorPlaque(i) {
+  const tex = canvasTex(512, 128, (g, W, H) => {
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#dcdee1'); gr.addColorStop(0.5, '#b4b7bb'); gr.addColorStop(1, '#d0d3d6'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    for (let k = 0; k < 900; k++) { g.fillStyle = `rgba(${rnd() > .5 ? '255,255,255' : '60,60,60'},${rnd() * .12})`; g.fillRect(rnd() * W, rnd() * H, 30 + rnd() * 140, 1); }
+    g.strokeStyle = '#141414'; g.lineWidth = 7; g.strokeRect(16, 16, W - 32, H - 32);
+    g.fillStyle = '#141414'; g.font = '600 62px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(`Room ${i + 1}`, W / 2, H / 2 + 4);
   });
-  return new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 }));
+  const face = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.5, roughness: 0.38 }), edge = new THREE.MeshStandardMaterial({ color: 0xb9bcc0, metalness: 0.8, roughness: 0.3 });
+  return new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.11, 0.008), [edge, edge, edge, edge, face, edge]);
+}
+function leverHandle(out) {               // a brushed-steel lever handle on one face of the door
+  const g = new THREE.Group(), m = MAT.steel;
+  const ro = cyl(0.028, 0.028, 0.012, m, out * 0.006, 0, 0, 16); ro.rotation.z = Math.PI / 2; g.add(ro);
+  const st = cyl(0.009, 0.009, 0.05, m, out * 0.03, 0, 0, 10); st.rotation.z = Math.PI / 2; g.add(st);
+  g.add(box(0.018, 0.02, 0.13, m, out * 0.055, 0, 0.055));
+  return g;
 }
 
 /* ---------- room dressing: skirting, rug, prints, radiator, ceiling light, a desk with a CRT ---------- */
@@ -575,9 +576,9 @@ function buildClinic(scene) {
     // the door: swings open into the room as you get close. The chair's name is on it.
     const pivot = new THREE.Group(); pivot.position.set(r.side * CORR, 0, r.doorZ + DOOR_W / 2); root.add(pivot);
     const panel = box(0.06, DOOR_H - 0.02, DOOR_W - 0.04, MAT.black, 0, DOOR_H / 2, -DOOR_W / 2); pivot.add(panel);
-    const pq = doorPlaque(i, r); pq.position.set(-r.side * 0.035, 1.45, -DOOR_W / 2); pq.rotation.y = rot; pivot.add(pq);
-    const pq2 = doorPlaque(i, r); pq2.position.set(r.side * 0.035, 1.45, -DOOR_W / 2); pq2.rotation.y = -rot; pivot.add(pq2);
-    pivot.add(box(0.05, 0.04, 0.16, MAT.yellow, -r.side * 0.06, 1.05, -(DOOR_W - 0.18)), box(0.05, 0.04, 0.16, MAT.yellow, r.side * 0.06, 1.05, -(DOOR_W - 0.18)));
+    const pq = doorPlaque(i); pq.position.set(-r.side * 0.035, 1.58, -DOOR_W / 2); pq.rotation.y = rot; pivot.add(pq);
+    const pq2 = doorPlaque(i); pq2.position.set(r.side * 0.035, 1.58, -DOOR_W / 2); pq2.rotation.y = -rot; pivot.add(pq2);
+    [-1, 1].forEach((o) => { const h = leverHandle(o * -r.side); h.position.set(0, 1.0, -(DOOR_W - 0.14)); pivot.add(h); });
     pivot.traverse((o) => { if (o.isMesh) o.userData.door = i; });
     doors.push({ pivot, side: r.side, i, open: 0, at: V(r.side * CORR, 0, r.doorZ) });
     const pairZ = r.zc - 1.0;
@@ -666,8 +667,8 @@ const OFF = { legL: [-0.12, -1.5, -0.5, 0, 0, 0], legR: [0.12, -1.5, -0.5, 0, 0,
 const POSES = {
   hidden: { armL: [-0.3, -1, -0.4, 0, 0, 0], armR: [0.3, -1, -0.4, 0, 0, 0], ...OFF },
   walk:   { armL: [-0.19, -0.28, -0.47, 1.0, -0.4, -2.85], armR: [0.19, -0.28, -0.47, 1.0, 0.4, 2.85], ...OFF },        // open palms towards you, fanned out        // open palms, turned up towards you
-  seat:   { armL: [-0.19, -0.27, -0.6, 0.5, -0.05, 0.25], armR: [0.19, -0.27, -0.6, 0.5, 0.05, -0.25], legL: [-0.12, -0.33, -0.74, 0.28, 0.04, 0], legR: [0.12, -0.33, -0.74, 0.28, -0.04, 0] },
-  cuck:   { armL: [-0.05, -0.26, -0.6, 0.55, -0.6, 0.1], armR: [0.05, -0.26, -0.6, 0.55, 0.6, -0.1], legL: [-0.12, -0.33, -0.74, 0.28, 0.04, 0], legR: [0.12, -0.33, -0.74, 0.28, -0.04, 0] },
+  seat:   { armL: [0.05, -0.31, -0.58, 0.6, -1.0, 0.12], armR: [-0.06, -0.285, -0.55, 0.55, 1.0, -0.12], legL: [-0.12, -0.33, -0.74, 0.28, 0.04, 0], legR: [0.12, -0.33, -0.74, 0.28, -0.04, 0] },
+  cuck:   { armL: [0.05, -0.31, -0.58, 0.6, -1.0, 0.12], armR: [-0.06, -0.285, -0.55, 0.55, 1.0, -0.12], legL: [-0.12, -0.33, -0.74, 0.28, 0.04, 0], legR: [0.12, -0.33, -0.74, 0.28, -0.04, 0] },
   cafe:   { armL: [-0.3, -0.33, -0.4, 1.1, -0.25, 0.3], armR: [0.3, -0.33, -0.4, 1.1, 0.25, -0.3], legL: [-0.12, -0.4, -0.58, 0.12, 0.05, 0], legR: [0.12, -0.4, -0.58, 0.12, -0.05, 0] },
   beach:  { armL: [-0.36, -0.28, -0.44, 0.15, -0.8, 0.7], armR: [0.36, -0.28, -0.44, 0.15, 0.8, -0.7], legL: [-0.13, -0.22, -0.48, 0.75, 0.06, 0], legR: [0.13, -0.22, -0.48, 0.75, -0.06, 0] },
   floor:  { armL: [-0.36, -0.36, -0.36, 1.0, -0.35, 0.35], armR: [0.36, -0.36, -0.36, 1.0, 0.35, -0.35], legL: [-0.2, -0.35, -0.75, 0.1, -0.28, 0], legR: [0.2, -0.35, -0.75, 0.1, 0.28, 0] },
@@ -688,7 +689,7 @@ function Clinic(el) {
       <p class="kcl-meta kcl-meta-bottom">Size: 16 m wide · 30 m deep<br>Rooms: 6 &nbsp;·&nbsp; Comfortable chairs: 0<br>Note: ground floor, no receptionist</p>
       <span class="kcl-enter">click to enter</span>
     </div>
-    <div class="kcl-hud"><span class="kcl-you">you</span><span class="kcl-where">lobby</span><span class="kcl-clock"></span></div>
+    <div class="kcl-hud"><span class="kcl-you">you</span><span class="kcl-where">lobby</span></div>
     <div class="kcl-health"><span></span><i></i></div>
     <div class="kcl-think"></div>
     <div class="kcl-blood"></div>
@@ -698,11 +699,12 @@ function Clinic(el) {
     <div class="kcl-over"><div><i>session over</i><p></p><div class="kcl-over-acts"><button class="kcl-act kcl-again">try again</button><button class="kcl-act ghost kcl-leave">back to the corridor</button></div></div></div>
     <div class="kcl-flash"></div>
     <div class="kcl-dlg">
-      <div class="kcl-dlg-head"><span class="kcl-dlg-name">Therapist</span><span class="kcl-dlg-room"></span></div>
-      <div class="kcl-log" aria-live="polite"></div>
-      <div class="kcl-extra"></div>
-      <form class="kcl-talk"><input type="text" placeholder="type to talk…" autocomplete="off" spellcheck="false" maxlength="240" aria-label="Talk to the therapist"></form>
-      <div class="kcl-dlg-actions"><button class="kcl-act ghost kcl-standup" type="button">stand up&ensp;<kbd>S</kbd></button></div>
+      <div class="kcl-chat">
+        <div class="kcl-dlg-head"><span class="kcl-dlg-name">Session</span><span class="kcl-dlg-room"></span><button class="kcl-standup" type="button">stand up <kbd>S</kbd></button></div>
+        <div class="kcl-log" aria-live="polite"></div>
+        <div class="kcl-extra"></div>
+      </div>
+      <form class="kcl-talk"><span class="kcl-bubble" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 4h16v11H9l-5 4z" fill="#fff8e6" stroke="#3a240f" stroke-width="1.5" stroke-linejoin="round"/></svg></span><input type="text" placeholder="enter your message here…" autocomplete="off" spellcheck="false" maxlength="240" aria-label="Talk to the therapist"></form>
     </div>
     <div class="kcl-hint"></div>
     <div class="kcl-loading"><span>loading…</span></div>`;
@@ -778,7 +780,7 @@ function Clinic(el) {
     for (let k = 1; k < pts.length; k++) { const L = pts[k].distanceTo(pts[k - 1]); segs.push(L); total += L; }
     if (!total) { done && done(); return; }
     const sy = yaw, sp = pitch, [ey, ep] = yawPitchTo(pts[pts.length - 1], endLook); roll = 0;
-    mode = 'moving'; hidePrompt();
+    mode = 'moving'; hidePrompt(); if (vmPose === 'hidden' && !locked) vmPose = 'walk';
     anim = { t0: performance.now(), dur: reduceMotion ? 1 : Math.max(900, total / speed * 1000), step: true, run: (k) => {
       const e = ease(k), d = e * total; let acc = 0, s = 0;
       while (s < segs.length - 1 && acc + segs[s] < d) { acc += segs[s]; s++; }
@@ -828,9 +830,9 @@ function Clinic(el) {
   }
 
   /* ---- the session: you type, they answer ---- */
-  function addLine(who, text) {
-    const d = document.createElement('div'); d.className = 'kcl-line kcl-l-' + who;
-    d.innerHTML = `<b>${who === 'you' ? 'You' : 'Therapist'}</b>${esc(text)}`;
+  function addLine(who, text, extra = '') {
+    const d = document.createElement('div'); d.className = 'kcl-line kcl-l-' + who + (extra ? ' ' + extra : '');
+    d.innerHTML = who === 'sys' ? esc(text) : `<b>${who === 'you' ? 'You' : 'Therapist'}:</b> ${esc(text)}`;
     $log.appendChild(d); while ($log.children.length > 30) $log.firstChild.remove();
     $log.scrollTop = $log.scrollHeight; return d;
   }
@@ -840,10 +842,11 @@ function Clinic(el) {
   }
   function openSession(i) {
     session = { i, id: ROOMS[i].id, n: 0, used: new Set(), fl: 0 };
-    $room.textContent = `Room ${pad(i + 1)} · ${ROOMS[i].name}`;
+    $room.textContent = `Room ${i + 1}`;
     $log.innerHTML = ''; $extra.innerHTML = ''; $input.value = '';
+    addLine('sys', `You sat down on the ${ROOMS[i].name.replace(/^the /i, '')}.`);
     dlg.classList.add('on');
-    $input.placeholder = finePointer ? 'press enter to talk…' : 'tap to talk…';
+    $input.placeholder = finePointer ? 'press enter to type your message…' : 'tap to type your message…';
   }
   function closeSession() { session = null; dlg.classList.remove('on'); $input.blur(); }
   function respond(text) {
@@ -862,12 +865,13 @@ function Clinic(el) {
     addLine('you', text); $input.value = ''; respond(text);
   });
   $input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); $input.blur(); } });
-  $input.addEventListener('focus', () => { $input.placeholder = 'type, then enter · esc to stop typing'; });
-  $input.addEventListener('blur', () => { $input.placeholder = finePointer ? 'press enter to talk…' : 'tap to talk…'; });
+  $input.addEventListener('focus', () => { $input.placeholder = 'enter your message here…'; });
+  $input.addEventListener('blur', () => { $input.placeholder = finePointer ? 'press enter to type your message…' : 'tap to type your message…'; });
   dlg.querySelector('.kcl-standup').addEventListener('click', (e) => { e.stopPropagation(); getUp(); });
   $prompt.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); if (inRoom >= 0) sit(inRoom); });
 
   /* ---- sitting: every chair does something different, and fast ---- */
+  let push = null;
   let meter = null, locked = false, staggering = false, forceDoor = -1, cut = null, shiftSide = 1;   // cut = the replay / exhibition after you give out
   const $bar = $health.querySelector('i'), $alert = el.querySelector('.kcl-alert'), $sub = el.querySelector('.kcl-sub');
   const sub = (text) => { $sub.innerHTML = text ? `<b>Therapist</b>${esc(text)}` : ''; $sub.classList.toggle('on', !!text); };
@@ -934,7 +938,7 @@ function Clinic(el) {
       meter.hp = Math.max(0, meter.hp - rate / 10); $bar.style.width = meter.hp + '%';
       if (id === 'spiky') { bleed = 1 - meter.hp / 100; $blood.style.setProperty('--b', String(bleed)); shake = Math.max(shake, 0.15); }
       if (meter.hp <= 30) {
-        if (!meter.alerted) { meter.alerted = true; el.classList.add('kcl-alarm'); $alert.querySelector('b').textContent = `${cfg.alert[0]} ${cfg.alert[0]}`; shake = 0.6; }
+        if (!meter.alerted) { meter.alerted = true; el.classList.add('kcl-alarm'); addLine('sys', `Your ${cfg.label} can’t take much more.`, 'bad'); $alert.querySelector('b').textContent = `${cfg.alert[0]} ${cfg.alert[0]}`; shake = 0.6; }
         $alert.querySelector('span').innerHTML = `${esc(cfg.alert[1])} <kbd>S</kbd> ${Math.ceil(meter.hp / rate)}`;
         shake = Math.max(shake, 0.25);
       }
@@ -1195,7 +1199,7 @@ function Clinic(el) {
     cam.updateProjectionMatrix(); vmCam.updateProjectionMatrix();
   };
   new ResizeObserver(resize).observe(el); resize();
-  const $clock = el.querySelector('.kcl-clock');
+  const $clock = { set textContent(v) {} };
   const tick = () => { $clock.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(' ', ''); }; tick(); setInterval(tick, 10000);
 
   const red = new THREE.Color(0x7a0a14);
@@ -1230,14 +1234,27 @@ function Clinic(el) {
     }
     // doors swing open as you come near
     doors.forEach((d) => {
-      const near = d.i === forceDoor || mode !== 'intro' && Math.hypot(cam.position.x - d.at.x, cam.position.z - d.at.z) < 2.6;
-      d.open += ((near ? 1 : 0) - d.open) * Math.min(1, dt * 5);
+      const dist = Math.hypot(cam.position.x - d.at.x, cam.position.z - d.at.z);
+      const facing = (-Math.sin(yaw)) * (d.at.x - cam.position.x) + (-Math.cos(yaw)) * (d.at.z - cam.position.z) > 0.2 * dist;
+      if (!d.pushed && mode !== 'intro' && mode !== 'replay' && dist < 1.9 && facing && !push) { d.pushed = now; push = { t0: now }; }
+      if (d.pushed && dist > 3.2) d.pushed = 0;
+      const near = d.i === forceDoor || (d.pushed && now - d.pushed > 280);
+      d.open += ((near ? 1 : 0) - d.open) * Math.min(1, dt * 4.5);
       d.pivot.rotation.y = -d.side * d.open * 1.5;
     });
     // your arms and legs
-    const pose = POSES[vmPose], kk = 1 - Math.pow(0.0008, dt);
+    const pose = POSES[vmPose], kk = 1 - Math.pow(0.0008, dt), ph = now / 150;
+    if (push && now - push.t0 > 950) push = null;
     for (const name in me.parts) {
-      const p = me.parts[name], q = pose[name];
+      const p = me.parts[name]; let q = pose[name];
+      if (vmPose === 'walk' && name.startsWith('arm')) {
+        const sgn = name === 'armL' ? 1 : -1, a = stepping ? 1 : 0;
+        q = [q[0], q[1] + Math.sin(ph) * 0.016 * sgn * a + Math.sin(t * 1.6) * 0.004, q[2] + Math.cos(ph) * 0.035 * sgn * a, q[3] + Math.sin(ph) * 0.1 * sgn * a, q[4], q[5]];
+        if (push && name === 'armR') {                 // reach for the handle, grip, push the door open
+          const e = (now - push.t0) / 1000;
+          q = e < 0.3 ? [0.14, -0.2, -0.52, 0.2, 0.25, 1.5] : e < 0.65 ? [0.1, -0.16, -0.72, 0.25, 0.1, 1.55] : q;
+        }
+      }
       p.position.x += (q[0] - p.position.x) * kk; p.position.y += (q[1] - p.position.y) * kk; p.position.z += (q[2] - p.position.z) * kk;
       p.rotation.x += (q[3] - p.rotation.x) * kk; p.rotation.y += (q[4] - p.rotation.y) * kk; p.rotation.z += (q[5] - p.rotation.z) * kk;
     }
