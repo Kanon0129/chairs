@@ -230,13 +230,28 @@ function Hero(el, pop) {
   }
   const go = (d) => show((index + d + N) % N, d);
   this.goTo = (i) => show(i, i > index ? 1 : -1);
+  // where the chair is on screen right now, so the pop-up can pick it up from exactly there
+  this.snapshot = () => {
+    if (!cur) return null;
+    const r = canvas.getBoundingClientRect();
+    const wp = cur.getWorldPosition(new THREE.Vector3());
+    const v = wp.clone().project(cam);
+    const dist = cam.position.distanceTo(wp);
+    return {
+      x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height,
+      ppu: r.height / (2 * dist * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))),
+      rot: cur.rotation.clone(),
+    };
+  };
+  this.hide = (on) => { canvas.style.visibility = on ? 'hidden' : ''; shadow.style.visibility = on ? 'hidden' : ''; };
+  this.setRotation = (rot) => { if (cur) cur.rotation.copy(rot); };
   el.querySelector('.kc-prev').addEventListener('click', () => go(-1));
   el.querySelector('.kc-next').addEventListener('click', () => go(1));
   el.tabIndex = 0;
   el.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight') go(1);
     if (e.key === 'ArrowLeft') go(-1);
-    if (e.key === 'Enter' && e.target === el) pop.open(index, view);
+    if (e.key === 'Enter' && e.target === el) pop.open(index, self);
   });
 
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
@@ -256,7 +271,7 @@ function Hero(el, pop) {
     } else if (e.target === canvas) canvas.style.cursor = over(e) ? 'pointer' : '';
   });
   addEventListener('pointerup', (e) => {
-    if (down && !down.drag && e.target === canvas && over(e) && !busy) pop.open(index, view);
+    if (down && !down.drag && e.target === canvas && over(e) && !busy) pop.open(index, self);
     down = null;
   });
 
@@ -290,11 +305,14 @@ function Hero(el, pop) {
 
 /* =================================================================
    2. POP-UP: full-bleed black universe.
-      Order: the site blurs → the chair spins in and the colour pours in
-      → once it's fully coloured, everything goes black and the text appears.
+      1. the same white chair lifts out of the preview and glides to the centre
+      2. the colour pours up through it
+      3. then everything goes black and the text appears
       Scrolling: the universe stays, the photo slides up over it.
+      Closing plays it backwards: colour drains, chair glides home.
 ================================================================= */
 function Pop(onChange) {
+  const pop = this;
   const el = document.createElement('div');
   el.className = 'kc-pop';
   el.innerHTML = `
@@ -305,22 +323,26 @@ function Pop(onChange) {
     <div class="kc-title"><h2 class="kc-name"></h2><div class="kc-title-level"></div></div>`;
   document.body.appendChild(el);
   const canvas = el.querySelector('canvas'), card = el.querySelector('.kc-card');
-  const PAGES = 2;
-  let page = 0, lockUntil = 0, wheelSum = 0, touchY = null, readyAt = 0;
-  let renderer, scene, cam, model = null, t0 = 0, closing = 0, index = 0, spinBoost = 0, vel = 0, down = null;
+  const PAGES = 2, FLY = 900, COLOUR = 1300, DRAIN = 450;
+  const HOME = new THREE.Vector3(0, 0.15, 0);
+  let page = 0, lockUntil = 0, wheelSum = 0, touchY = null;
+  let renderer, scene, cam, model = null, index = 0, token = 0, hero = null;
+  let fly = null, settledAt = 0, fullReady = false, colourAt = 0, closing = 0, shown = false;
+  let spinBoost = 0, vel = 0, down = null;
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+  const easeIO = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
   this.isOpen = false;
 
-  function setup() {
+  const setup = () => {
     renderer = makeRenderer(canvas); scene = makeScene(renderer);
     cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
     const resize = () => { renderer.setSize(innerWidth, innerHeight, false); fitCamera(cam, innerWidth, innerHeight, 7.4, 3.2); };
     addEventListener('resize', resize); resize();
-    canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, last: e.clientX, drag: false }; });
+    canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, last: e.clientX, drag: false }; });
     addEventListener('pointermove', (e) => {
       if (!this.isOpen) return;
       if (!down) { canvas.style.cursor = onChair(e) ? 'grab' : 'zoom-out'; return; }
-      if (!model) return;
+      if (!model || fly) return;
       if (Math.abs(e.clientX - down.x) > 6) down.drag = true;
       if (down.drag) { vel = (e.clientX - down.last) * 0.012; model.rotation.y += vel; }
       down.last = e.clientX;
@@ -329,10 +351,9 @@ function Pop(onChange) {
       if (!down) return;
       const wasDrag = down.drag; down = null;
       if (wasDrag || e.target !== canvas) return;
-      if (page === 0 && onChair(e)) spinBoost = 12;      // click the chair: give it a spin
+      if (page === 0 && onChair(e)) spinBoost = 10;      // click the chair: give it a spin
       else this.close();                                  // click the empty universe: go back
     });
-    // one flick of the wheel / swipe = next picture
     el.addEventListener('wheel', (e) => {
       e.preventDefault();
       if (performance.now() < lockUntil) { wheelSum = 0; return; }
@@ -346,13 +367,13 @@ function Pop(onChange) {
       const dy = touchY - e.changedTouches[0].clientY; touchY = null;
       if (Math.abs(dy) > 40) goPage(page + Math.sign(dy));
     });
-    card.addEventListener('click', (e) => e.stopPropagation());
   }
   function onChair(e) {
     if (!model || page !== 0) return false;
     ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     ray.setFromCamera(ptr, cam);
-    return ray.intersectObject(model.getObjectByName('hit')).length > 0;
+    const hit = model.getObjectByName('hit');
+    return !!hit && ray.intersectObject(hit).length > 0;
   }
   function goPage(k) {
     k = Math.max(0, Math.min(PAGES - 1, k));
@@ -360,45 +381,70 @@ function Pop(onChange) {
     page = k; lockUntil = performance.now() + 900;
     el.classList.toggle('kc-p2', k === 1);
   }
+  // turn a spot on the page (from the preview) into a place + size in the pop-up's 3D space
+  function fromScreen(snap) {
+    if (!snap) return { pos: HOME.clone().setY(-2), scale: 0.001 };
+    const z = new THREE.Vector3(0, 0, 0).project(cam).z;
+    const pos = new THREE.Vector3((snap.x / innerWidth) * 2 - 1, -(snap.y / innerHeight) * 2 + 1, z).unproject(cam);
+    const ppu = innerHeight / (2 * cam.position.length() * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
+    return { pos, scale: snap.ppu / ppu };
+  }
+  function swapIn(m) {            // replace the model but keep exactly where/how it is
+    if (model) { m.position.copy(model.position); m.rotation.copy(model.rotation); m.scale.copy(model.scale); scene.remove(model); }
+    model = m; scene.add(m);
+  }
 
-  this.open = async (i) => {
+  this.open = async (i, h) => {
     if (this.isOpen) return;
     if (!renderer) setup();
-    index = i; page = 0; readyAt = 0;
+    const my = ++token;
+    index = i; hero = h; page = 0; fly = null; settledAt = 0; fullReady = false; colourAt = 0; closing = 0; shown = false;
     const c = CHAIRS[i];
     const $n = el.querySelector('.kc-name');
     $n.textContent = c.name;
-    // shrink the title until its longest word fits the left lane
-    let size = Math.min(innerWidth * 0.046, 120);
-    $n.style.setProperty('--kc-namesize', size + 'px');
-    while (size > 22 && $n.scrollWidth > $n.parentElement.clientWidth + 1) { size -= 2; $n.style.setProperty('--kc-namesize', size + 'px'); }
     el.querySelector('.kc-title-level').innerHTML = levelBar(c.level);
     el.querySelector('.kc-desc').textContent = c.text;
     const img = card.querySelector('img'); img.src = url(c.image); img.alt = c.name;
     el.classList.remove('kc-p2', 'ready');
-    this.isOpen = true; closing = 0;
+    el.classList.add('active');
+    // shrink the title until its longest word fits the left lane
+    let size = Math.min(innerWidth * 0.046, 120);
+    $n.style.setProperty('--kc-namesize', size + 'px');
+    while (size > 22 && $n.scrollWidth > $n.parentElement.clientWidth + 1) { size -= 2; $n.style.setProperty('--kc-namesize', size + 'px'); }
+    this.isOpen = true;
     document.documentElement.classList.add('kc-lock');
-    el.classList.add('open');
+    requestAnimationFrame(() => el.classList.add('open'));
     unlock(i); onChange && onChange();
-    const tpl = await loadModel(i, 'full');
-    if (!this.isOpen) return;
-    if (model) scene.remove(model);
-    model = revealClone(tpl);
-    model.scale.setScalar(0.001);
-    scene.add(model);
-    t0 = performance.now(); spinBoost = 0;
+
+    // 1. pick up the very same white chair from the preview
+    const snap = hero && hero.snapshot();
+    const start = fromScreen(snap);
+    const plain = await loadModel(i);
+    if (my !== token) return;
+    const m = whiteClone(plain);
+    m.position.copy(start.pos); m.scale.setScalar(start.scale);
+    if (snap) m.rotation.copy(snap.rot);
+    swapIn(m);
+    fly = { t0: performance.now(), from: start, to: { pos: HOME.clone(), scale: 1 } };
+    // swap in the textured one (still white) as soon as it's here
+    loadModel(i, 'full').then((tpl) => { if (my === token && !closing) { swapIn(revealClone(tpl)); fullReady = true; } });
   };
 
   this.close = () => {
     if (!this.isOpen || closing) return;
     closing = performance.now();
-    el.classList.remove('open', 'ready', 'kc-p2');
-    setTimeout(() => {
-      this.isOpen = false; closing = 0;
-      if (model) { scene.remove(model); model = null; }
-      document.documentElement.classList.remove('kc-lock');
-    }, 500);
+    el.classList.remove('ready', 'kc-p2', 'open');
+    page = 0;
+    const back = fromScreen(hero && hero.snapshot());
+    if (model) fly = { t0: closing + DRAIN * 0.6, from: { pos: model.position.clone(), scale: model.scale.x }, to: back, home: true };
   };
+  function finishClose() {
+    if (hero) { hero.setRotation(model.rotation); hero.hide(false); }
+    scene.remove(model); model = null; fly = null;
+    el.classList.remove('active');
+    document.documentElement.classList.remove('kc-lock');
+    pop.isOpen = false;
+  }
   addEventListener('keydown', (e) => {
     if (!this.isOpen) return;
     if (e.key === 'Escape') this.close();
@@ -410,23 +456,29 @@ function Pop(onChange) {
   this.frame = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (!this.isOpen || !renderer || !model) return;
-    const k = (now - t0) / 1000;
-    const out = closing ? Math.min(1, (now - closing) / 400) : 0;
     spinBoost *= Math.pow(0.05, dt); vel *= Math.pow(0.02, dt);
-    const grow = ease.outBack(Math.min(1, k / 0.9));
-    model.scale.setScalar(Math.max(0.001, grow * (1 - ease.inCubic(out))));
-    model.position.y = 0.15 - 1.2 * (1 - ease.outCubic(Math.min(1, k / 0.9))) + Math.sin(now / 760) * 0.07;
-    model.rotation.x = 0.05 + Math.sin(now / 1600) * 0.04;
-    const speed = 0.4 + 20 * Math.exp(-k * 2.4) + spinBoost + out * 14;
-    if (!down || !down.drag) model.rotation.y += speed * dt + vel;
-    // colour sweeps up through the chair, starting the moment it appears
-    const rv = reduceMotion ? 1 : Math.min(1, Math.max(0, (k - 0.1) / 1.3));
+    // glide (in, or back home when closing)
+    if (fly) {
+      const p = Math.min(1, Math.max(0, (now - fly.t0) / FLY)), e = easeIO(p);
+      model.position.lerpVectors(fly.from.pos, fly.to.pos, e);
+      model.scale.setScalar(fly.from.scale + (fly.to.scale - fly.from.scale) * e);
+      if (p >= 1) { if (fly.home) { renderer.render(scene, cam); finishClose(); return; } fly = null; settledAt = now; }
+    } else {
+      model.position.y = HOME.y + Math.sin((now - settledAt) / 760) * 0.07;   // gentle float once it lands
+    }
+    if (!down || !down.drag) model.rotation.y += dt * (reduceMotion ? 0.15 : 0.45 + spinBoost) + vel;
+    // 2. colour pours in once it has landed and the textured model is here
+    if (!closing && settledAt && fullReady && !colourAt) colourAt = now;
+    let rv;
+    if (closing) rv = Math.max(0, 1 - (now - closing) / DRAIN) * (colourAt ? Math.min(1, (closing - colourAt) / COLOUR) : 0);
+    else rv = reduceMotion && colourAt ? 1 : colourAt ? Math.min(1, (now - colourAt) / COLOUR) : 0;
     const e = rv < 0.5 ? 2 * rv * rv : 1 - Math.pow(-2 * rv + 2, 2) / 2;
-    reveal.uCut.value = model.position.y + Math.max(0.3, model.scale.x) * (-1.45 + e * 3.0);
+    reveal.uCut.value = model.position.y + model.scale.x * (-1.45 + e * 3.0);
     reveal.uGlow.value = rv > 0 && rv < 1 ? Math.min(1, rv * 8, (1 - rv) * 6) : 0;
-    // fully coloured → the world goes black and the text arrives
-    if (rv >= 1 && !readyAt && !closing) { readyAt = now; el.classList.add('ready'); }
+    // 3. fully coloured → black universe + text
+    if (rv >= 1 && !closing && !el.classList.contains('ready')) el.classList.add('ready');
     renderer.render(scene, cam);
+    if (!shown) { shown = true; hero && hero.hide(true); }      // hide the preview only once ours is drawn on top
   };
 }
 
