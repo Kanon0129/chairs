@@ -36,6 +36,14 @@
   document.addEventListener('click', function (e) {
     if (busy || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     var a = e.target.closest && e.target.closest('a[href]');
+    if (!a && !(e.target.closest && e.target.closest('button, input, textarea, select'))) {
+      // a caption sitting on top of a picture: use the picture's link underneath it
+      var under = document.elementsFromPoint(e.clientX, e.clientY);
+      for (var i = 0; i < under.length && !a; i++) {
+        var l = under[i].closest && under[i].closest('a[href]');
+        if (l && l.querySelector('img')) a = l;
+      }
+    }
     if (!a || a.target === '_blank' || a.origin !== location.origin) return;
     if (a.getAttribute('href').charAt(0) === '#') return;
     var img = a.querySelector('img');
