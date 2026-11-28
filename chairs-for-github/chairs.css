@@ -87,7 +87,7 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 .kc-cards {
   position: absolute; left: 50%; top: calc(50% - var(--ch) / 2); width: var(--cw); margin-left: calc(var(--cw) / -2); z-index: 2;
   display: flex; flex-direction: column; gap: var(--gap);
-  transform: translateY(calc(38vh + var(--ch) / 2)); opacity: 0;
+  transform: translateY(calc(43vh + var(--ch) / 2)); opacity: 0;
   transition: transform 1s cubic-bezier(.65,0,.25,1), opacity .5s;
 }
 .kc-pop.ready .kc-cards { opacity: 1; transition: transform 1s cubic-bezier(.65,0,.25,1), opacity .8s .5s; }
@@ -105,7 +105,7 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 
 /* "scroll down" under the chair on the first frame */
 .kc-scrollhint {
-  position: absolute; left: 50%; top: 74vh; transform: translateX(-50%); z-index: 3; pointer-events: none;
+  position: absolute; left: 50%; top: calc(93vh - 26px); transform: translateX(-50%); z-index: 3; pointer-events: none;   /* sits right on top of the peeking photo */
   font-size: 11px; letter-spacing: .2em; color: #fff; opacity: 0; visibility: hidden;
   transition: opacity .25s, visibility 0s linear .25s;
 }
