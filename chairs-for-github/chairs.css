@@ -163,12 +163,14 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 .kc-lead mark { background: var(--kc-ink); color: var(--kc-yellow); padding: .1em .25em; box-decoration-break: clone; -webkit-box-decoration-break: clone; font-weight: 700; }
 
 /* giant title band */
-.kc-head { flex: none; border-bottom: var(--kc-line); padding: clamp(12px, 2.4vh, 30px) 12px clamp(8px, 1.6vh, 20px); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.kc-head { flex: none; border-bottom: var(--kc-line); padding: clamp(14px, 2.4vh, 28px) 14px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .kc-big {
   margin: 0 !important; white-space: nowrap; display: inline-block;
   font-family: var(--kc-headfont) !important; font-weight: 700 !important; color: var(--kc-ink) !important;
-  text-transform: uppercase !important; line-height: .88 !important; letter-spacing: -.045em !important;
-  padding-bottom: .02em;
+  text-transform: uppercase !important; line-height: .74 !important; letter-spacing: -.012em !important;
+  font-kerning: normal; word-spacing: .02em;
+  text-box: trim-both cap alphabetic;   /* trims to the capital letters so top and bottom space match exactly */
+  padding: 0 !important;
 }
 
 /* three columns */
