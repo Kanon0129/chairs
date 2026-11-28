@@ -567,7 +567,6 @@ function buildClinic(scene) {
   wall(-CORR, END, CORR, END, [], MAT.yellow);
   [-5, -13, END].forEach((z) => { wall(-OUT, z, -CORR, z); wall(CORR, z, OUT, z); });
   // lobby
-  const s = sign([['Therapy chair simulator', 0.27], ['6 rooms · 6 chairs · pick a door', 0.12, '400']], 4.0, 1.2); s.position.set(-5.0, 1.8, RECEP_BACK + 0.09); root.add(s);
   const bench = new THREE.Group(); bench.add(box(2.4, 0.08, 0.5, MAT.black, 0, 0.45, 0)); [-1.1, 1.1].forEach((x) => bench.add(box(0.06, 0.45, 0.45, MAT.metal, x, 0.225, 0)));
   bench.position.set(-5.2, 0, 7.6); root.add(bench);
   const desk = crtDesk(); desk.position.set(3.8, 0, 5.4); desk.rotation.y = Math.PI; root.add(desk);
