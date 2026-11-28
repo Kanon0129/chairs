@@ -79,9 +79,9 @@ const loader = new GLTFLoader();
 const whiteMat = new THREE.MeshPhysicalMaterial({ color: 0xf4f3ef, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.35 });
 const cache = {}, ready = {};
 // plain = the white preview model, full = the textured one for the pop-up
-function loadModel(i, kind = 'plain') {
-  const file = kind === 'full' ? (CHAIRS[i].full || CHAIRS[i].model) : CHAIRS[i].model;
-  const key = kind + i;
+function loadModel(i) {
+  const file = CHAIRS[i].full || CHAIRS[i].model;   // same file for preview + pop-up, so the hand-off is seamless
+  const key = 'm' + i;
   if (!cache[key]) {
     cache[key] = new Promise((res, rej) => loader.load(url(file) + '?v=' + MODEL_VERSION, (g) => res(prep(g.scene)), undefined, rej))
       .then((m) => { ready[key] = true; return m; });
@@ -108,31 +108,42 @@ function prep(root) {
   wrap.add(hit);
   return wrap;
 }
-/* the "colour pours in" effect: everything above uCut is still white,
-   with a glowing line where the colour is arriving */
-const reveal = { uCut: { value: -10 }, uGlow: { value: 0 } };
-function revealMat(m) {
+/* the colour-in effect: the whole chair dissolves from plain white into its
+   real materials. uWhite: 1 = all white, 0 = fully coloured. Each clone gets its
+   own dial so the preview and the pop-up can be at different stages. */
+const makeDial = (white = 1) => ({ uWhite: { value: white }, uGlow: { value: 0 } });
+const reveal = makeDial(1);
+function revealMat(m, dial) {
   const r = m.clone();
   r.onBeforeCompile = (sh) => {
-    sh.uniforms.uCut = reveal.uCut; sh.uniforms.uGlow = reveal.uGlow;
+    sh.uniforms.uWhite = dial.uWhite; sh.uniforms.uGlow = dial.uGlow;
     sh.vertexShader = 'varying float vKcY;\n' + sh.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\n  vKcY = (modelMatrix * vec4(transformed, 1.0)).y;');
-    sh.fragmentShader = 'uniform float uCut;\nuniform float uGlow;\nvarying float vKcY;\n' + sh.fragmentShader
+    sh.fragmentShader = 'uniform float uWhite;\nuniform float uGlow;\nvarying float vKcY;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
-  float kcWhite = smoothstep(uCut - 0.22, uCut + 0.22, vKcY);
+  // a soft, slightly uneven dissolve: the bottom warms up a touch before the top
+  float kcWhite = clamp(uWhite * 1.25 - 0.125 + (vKcY * 0.06) * (1.0 - abs(uWhite * 2.0 - 1.0)), 0.0, 1.0);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.95, 0.93), kcWhite);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  roughnessFactor = mix(roughnessFactor, 0.45, kcWhite);`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+  metalnessFactor = mix(metalnessFactor, 0.0, kcWhite);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-  totalEmissiveRadiance += vec3(1.0, 0.96, 0.62) * (1.0 - smoothstep(0.0, 0.06, abs(vKcY - uCut))) * uGlow;`);
+  totalEmissiveRadiance += vec3(1.0, 0.97, 0.9) * uGlow * 0.18;`);
   };
-  r.customProgramCacheKey = () => 'kc-reveal';
+  r.customProgramCacheKey = () => 'kc-reveal2';
   return r;
 }
-function revealClone(tpl) {
+function revealClone(tpl, dial = reveal) {
   const c = tpl.clone();
-  c.traverse((o) => { if (o.isMesh && o.name !== 'hit') o.material = revealMat(o.material); });
+  c.traverse((o) => { if (o.isMesh && o.name !== 'hit') o.material = revealMat(o.material, dial); });
   return c;
 }
+const previewDial = makeDial(1);
 function whiteClone(tpl) {
+  return revealClone(tpl, previewDial);
+}
+function oldWhiteClone(tpl) {
   const c = tpl.clone();
   c.traverse((o) => { if (o.isMesh && o.name !== 'hit') o.material = whiteMat; });
   return c;
@@ -181,17 +192,20 @@ function Hero(el, pop) {
       <button class="kc-arrow kc-next" aria-label="Next chair"><svg viewBox="0 0 24 48"><polyline points="6,4 18,24 6,44"/></svg></button>
       <div class="kc-loading">Loading</div>
     </div>
-    <div class="kc-inv">
-      <div class="kc-inv-name"></div>
-      <div class="kc-hint">Click to preview</div>
-    </div>`;
+    <button class="kc-shelf" aria-label="Preview this chair">
+      <span class="kc-shelf-top"><span class="kc-shelf-no"></span><span>In stock</span></span>
+      <span class="kc-shelf-name"></span>
+      <span class="kc-shelf-row"><span class="kc-shelf-price"></span><span class="kc-shelf-unit">Discomfort<br>rating</span></span>
+      <span class="kc-shelf-cta">Click to preview <span>→</span></span>
+    </button>`;
   const fb = el.closest('.fe-block');
   if (fb) { const fit = () => { el.style.height = fb.clientHeight + 'px'; }; fit(); new ResizeObserver(fit).observe(fb); }
 
   const view = el.querySelector('.kc-view'), canvas = el.querySelector('canvas'), shadow = el.querySelector('.kc-shadow');
   const renderer = makeRenderer(canvas), scene = makeScene(renderer);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-  const $load = el.querySelector('.kc-loading'), $name = el.querySelector('.kc-inv-name');
+  const $load = el.querySelector('.kc-loading'), $name = el.querySelector('.kc-shelf-name'),
+        $no = el.querySelector('.kc-shelf-no'), $price = el.querySelector('.kc-shelf-price');
 
   let index = 0, cur = null, busy = false, visible = true, spin = 0, vel = 0, down = null;
   const pivots = {};
@@ -199,13 +213,16 @@ function Hero(el, pop) {
 
   this.label = () => {
     $name.textContent = CHAIRS[index].name;
+    $no.textContent = 'Art. no. ' + String(index + 1).padStart(4, '0');
+    $price.innerHTML = `${CHAIRS[index].level}<small>/10</small>`;
+    $name.parentElement.classList.remove('kc-swap-in'); void $name.offsetWidth; $name.parentElement.classList.add('kc-swap-in');
     el.dispatchEvent(new CustomEvent('kc-change', { detail: index, bubbles: true }));
   };
 
   async function show(i, dir = 1) {
     if (busy || (cur && i === index)) return;
     busy = true;
-    $load.classList.toggle('on', !ready['plain' + i]);
+    $load.classList.toggle('on', !ready['m' + i]);
     let next;
     try { next = await pivot(i); } catch (e) { $load.textContent = 'Could not load'; busy = false; return; }
     $load.classList.remove('on');
@@ -225,7 +242,6 @@ function Hero(el, pop) {
       if (prev) next.position.x = dir * 4 * (1 - e);
       next.scale.setScalar(prev ? 0.4 + 0.6 * e : Math.max(0.001, e));
     }, () => { busy = false; });
-    setTimeout(() => { if (index === i) loadModel(i, 'full'); }, 1200);   // get the textured one ready
     loadModel((i + 1) % N); loadModel((i + N - 1) % N);
   }
   const go = (d) => show((index + d + N) % N, d);
@@ -247,6 +263,7 @@ function Hero(el, pop) {
   this.setRotation = (rot) => { if (cur) cur.rotation.copy(rot); };
   el.querySelector('.kc-prev').addEventListener('click', () => go(-1));
   el.querySelector('.kc-next').addEventListener('click', () => go(1));
+  el.querySelector('.kc-shelf').addEventListener('click', () => { if (!busy) pop.open(index, self); });
   el.tabIndex = 0;
   el.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight') go(1);
@@ -306,9 +323,10 @@ function Hero(el, pop) {
 /* =================================================================
    2. POP-UP: full-bleed black universe.
       1. the same white chair lifts out of the preview and glides to the centre
-      2. the colour pours up through it
+      2. it slowly dissolves from white into its real materials
       3. then everything goes black and the text appears
       Scrolling: the universe stays, the photo slides up over it.
+      "Check out the next one" swaps to the next chair in place.
       Closing plays it backwards: colour drains, chair glides home.
 ================================================================= */
 function Pop(onChange) {
@@ -320,17 +338,20 @@ function Pop(onChange) {
     <canvas class="kc-pop-canvas"></canvas>
     <figure class="kc-card"><img alt=""></figure>
     <div class="kc-copy"><p class="kc-desc"></p></div>
-    <div class="kc-title"><h2 class="kc-name"></h2><div class="kc-title-level"></div></div>`;
+    <div class="kc-title"><h2 class="kc-name"></h2><div class="kc-title-level"></div></div>
+    <button class="kc-next-link">Not the chair for the occasion? Check out the next one <span>→</span></button>`;
   document.body.appendChild(el);
   const canvas = el.querySelector('canvas'), card = el.querySelector('.kc-card');
-  const PAGES = 2, FLY = 900, COLOUR = 1300, DRAIN = 450;
+  el.addEventListener('scroll', () => { el.scrollTop = 0; el.scrollLeft = 0; });   // never let the layer itself scroll
+  const PAGES = 2, FLY = 950, COLOUR = 2400, DRAIN = 500, LEAVE = 750;
   const HOME = new THREE.Vector3(0, 0.15, 0);
   let page = 0, lockUntil = 0, wheelSum = 0, touchY = null;
-  let renderer, scene, cam, model = null, index = 0, token = 0, hero = null;
-  let fly = null, settledAt = 0, fullReady = false, colourAt = 0, closing = 0, shown = false;
+  let renderer, scene, cam, model = null, dial = makeDial(1), index = 0, token = 0, hero = null;
+  let fly = null, settledAt = 0, colourAt = 0, closing = 0, shown = false, leaving = null, switching = false;
   let spinBoost = 0, vel = 0, down = null;
   const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
   const easeIO = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+  const easeSine = (k) => -(Math.cos(Math.PI * k) - 1) / 2;
   this.isOpen = false;
 
   const setup = () => {
@@ -367,7 +388,8 @@ function Pop(onChange) {
       const dy = touchY - e.changedTouches[0].clientY; touchY = null;
       if (Math.abs(dy) > 40) goPage(page + Math.sign(dy));
     });
-  }
+    el.querySelector('.kc-next-link').addEventListener('click', (e) => { e.stopPropagation(); this.next(); });
+  };
   function onChair(e) {
     if (!model || page !== 0) return false;
     ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
@@ -389,58 +411,81 @@ function Pop(onChange) {
     const ppu = innerHeight / (2 * cam.position.length() * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)));
     return { pos, scale: snap.ppu / ppu };
   }
-  function swapIn(m) {            // replace the model but keep exactly where/how it is
-    if (model) { m.position.copy(model.position); m.rotation.copy(model.rotation); m.scale.copy(model.scale); scene.remove(model); }
-    model = m; scene.add(m);
-  }
-
-  this.open = async (i, h) => {
-    if (this.isOpen) return;
-    if (!renderer) setup();
-    const my = ++token;
-    index = i; hero = h; page = 0; fly = null; settledAt = 0; fullReady = false; colourAt = 0; closing = 0; shown = false;
+  function setText(i) {
     const c = CHAIRS[i];
     const $n = el.querySelector('.kc-name');
     $n.textContent = c.name;
     el.querySelector('.kc-title-level').innerHTML = levelBar(c.level);
     el.querySelector('.kc-desc').textContent = c.text;
     const img = card.querySelector('img'); img.src = url(c.image); img.alt = c.name;
-    el.classList.remove('kc-p2', 'ready');
-    el.classList.add('active');
     // shrink the title until its longest word fits the left lane
     let size = Math.min(innerWidth * 0.046, 120);
     $n.style.setProperty('--kc-namesize', size + 'px');
     while (size > 22 && $n.scrollWidth > $n.parentElement.clientWidth + 1) { size -= 2; $n.style.setProperty('--kc-namesize', size + 'px'); }
+  }
+  function place(tpl, from, rot) {          // a fresh, fully white chair, gliding in from `from`
+    dial = makeDial(1);
+    const m = revealClone(tpl, dial);
+    m.position.copy(from.pos); m.scale.setScalar(from.scale);
+    if (rot) m.rotation.copy(rot);
+    scene.add(m); model = m;
+    fly = { t0: performance.now(), from, to: { pos: HOME.clone(), scale: 1 } };
+    settledAt = 0; colourAt = 0;
+  }
+
+  this.open = async (i, h) => {
+    if (this.isOpen) return;
+    if (!renderer) setup();
+    const my = ++token;
+    index = i; hero = h; page = 0; fly = null; closing = 0; shown = false; leaving = null; switching = false;
+    setText(i);
+    el.classList.remove('kc-p2', 'ready', 'dark');
+    el.classList.add('active');
     this.isOpen = true;
     document.documentElement.classList.add('kc-lock');
     requestAnimationFrame(() => el.classList.add('open'));
     unlock(i); onChange && onChange();
-
     // 1. pick up the very same white chair from the preview
     const snap = hero && hero.snapshot();
-    const start = fromScreen(snap);
-    const plain = await loadModel(i);
+    const tpl = await loadModel(i);
     if (my !== token) return;
-    const m = whiteClone(plain);
-    m.position.copy(start.pos); m.scale.setScalar(start.scale);
-    if (snap) m.rotation.copy(snap.rot);
-    swapIn(m);
-    fly = { t0: performance.now(), from: start, to: { pos: HOME.clone(), scale: 1 } };
-    // swap in the textured one (still white) as soon as it's here
-    loadModel(i, 'full').then((tpl) => { if (my === token && !closing) { swapIn(revealClone(tpl)); fullReady = true; } });
+    if (model) scene.remove(model);
+    place(tpl, fromScreen(snap), snap && snap.rot);
+  };
+
+  this.next = async () => {
+    if (!this.isOpen || closing || switching || !model) return;
+    switching = true;
+    const my = ++token, j = (index + 1) % N;
+    el.classList.remove('ready', 'kc-p2'); page = 0;
+    // the current chair drains back to white and drifts off to the left
+    leaving = { obj: model, dial, t0: performance.now(), x: model.position.x, s: model.scale.x, w: dial.uWhite.value };
+    model = null; fly = null;
+    index = j;
+    setTimeout(() => setText(j), 350);
+    unlock(j); onChange && onChange();
+    hero && hero.goTo(j);
+    const tpl = await loadModel(j);
+    if (my !== token || closing) return;
+    const rot = new THREE.Euler(0, -1.1, 0);
+    place(tpl, { pos: new THREE.Vector3(4.8, HOME.y, 0), scale: 0.55 }, rot);
+    switching = false;
   };
 
   this.close = () => {
     if (!this.isOpen || closing) return;
     closing = performance.now();
-    el.classList.remove('ready', 'kc-p2', 'open');
+    el.classList.remove('ready', 'dark', 'kc-p2', 'open');
     page = 0;
     const back = fromScreen(hero && hero.snapshot());
-    if (model) fly = { t0: closing + DRAIN * 0.6, from: { pos: model.position.clone(), scale: model.scale.x }, to: back, home: true };
+    if (model) fly = { t0: closing + DRAIN * 0.5, from: { pos: model.position.clone(), scale: model.scale.x }, to: back, home: true };
+    else setTimeout(finishClose, 400);
   };
   function finishClose() {
-    if (hero) { hero.setRotation(model.rotation); hero.hide(false); }
-    scene.remove(model); model = null; fly = null;
+    if (hero) { if (model) hero.setRotation(model.rotation); hero.hide(false); }
+    if (model) scene.remove(model);
+    if (leaving) scene.remove(leaving.obj);
+    model = null; fly = null; leaving = null;
     el.classList.remove('active');
     document.documentElement.classList.remove('kc-lock');
     pop.isOpen = false;
@@ -448,6 +493,7 @@ function Pop(onChange) {
   addEventListener('keydown', (e) => {
     if (!this.isOpen) return;
     if (e.key === 'Escape') this.close();
+    if (e.key === 'ArrowRight') this.next();
     if (['ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); goPage(page + 1); }
     if (['ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); goPage(page - 1); }
   });
@@ -455,30 +501,43 @@ function Pop(onChange) {
   let last = performance.now();
   this.frame = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (!this.isOpen || !renderer || !model) return;
+    if (!this.isOpen || !renderer) return;
     spinBoost *= Math.pow(0.05, dt); vel *= Math.pow(0.02, dt);
-    // glide (in, or back home when closing)
-    if (fly) {
-      const p = Math.min(1, Math.max(0, (now - fly.t0) / FLY)), e = easeIO(p);
-      model.position.lerpVectors(fly.from.pos, fly.to.pos, e);
-      model.scale.setScalar(fly.from.scale + (fly.to.scale - fly.from.scale) * e);
-      if (p >= 1) { if (fly.home) { renderer.render(scene, cam); finishClose(); return; } fly = null; settledAt = now; }
-    } else {
-      model.position.y = HOME.y + Math.sin((now - settledAt) / 760) * 0.07;   // gentle float once it lands
+
+    // the chair that's leaving (after "next one")
+    if (leaving) {
+      const p = Math.min(1, (now - leaving.t0) / LEAVE), e = easeIO(p);
+      leaving.obj.position.x = leaving.x - 4.8 * e;
+      leaving.obj.scale.setScalar(leaving.s * (1 - 0.45 * e));
+      leaving.obj.rotation.y += dt * (0.45 + 3 * e);
+      leaving.dial.uWhite.value = leaving.w + (1 - leaving.w) * Math.min(1, p * 1.6);
+      if (p >= 1) { scene.remove(leaving.obj); leaving = null; }
     }
-    if (!down || !down.drag) model.rotation.y += dt * (reduceMotion ? 0.15 : 0.45 + spinBoost) + vel;
-    // 2. colour pours in once it has landed and the textured model is here
-    if (!closing && settledAt && fullReady && !colourAt) colourAt = now;
-    let rv;
-    if (closing) rv = Math.max(0, 1 - (now - closing) / DRAIN) * (colourAt ? Math.min(1, (closing - colourAt) / COLOUR) : 0);
-    else rv = reduceMotion && colourAt ? 1 : colourAt ? Math.min(1, (now - colourAt) / COLOUR) : 0;
-    const e = rv < 0.5 ? 2 * rv * rv : 1 - Math.pow(-2 * rv + 2, 2) / 2;
-    reveal.uCut.value = model.position.y + model.scale.x * (-1.45 + e * 3.0);
-    reveal.uGlow.value = rv > 0 && rv < 1 ? Math.min(1, rv * 8, (1 - rv) * 6) : 0;
-    // 3. fully coloured → black universe + text
-    if (rv >= 1 && !closing && !el.classList.contains('ready')) el.classList.add('ready');
+
+    if (model) {
+      // glide (in, or back home when closing)
+      if (fly) {
+        const p = Math.min(1, Math.max(0, (now - fly.t0) / FLY)), e = easeIO(p);
+        model.position.lerpVectors(fly.from.pos, fly.to.pos, e);
+        model.scale.setScalar(fly.from.scale + (fly.to.scale - fly.from.scale) * e);
+        if (!fly.home && p > 0.55 && !colourAt) colourAt = now;          // start the colour as it settles
+        if (p >= 1) { if (fly.home) { renderer.render(scene, cam); finishClose(); return; } fly = null; settledAt = now; }
+      } else if (settledAt) {
+        model.position.y = HOME.y + Math.sin((now - settledAt) / 760) * 0.07;   // gentle float once it lands
+      }
+      if (!down || !down.drag) model.rotation.y += dt * (reduceMotion ? 0.15 : 0.45 + spinBoost) + vel;
+
+      // 2. a slow, even dissolve from white into the real materials
+      let rv;
+      if (closing) rv = Math.max(0, 1 - (now - closing) / DRAIN) * (colourAt ? Math.min(1, (closing - colourAt) / COLOUR) : 0);
+      else rv = !colourAt ? 0 : reduceMotion ? 1 : Math.min(1, (now - colourAt) / COLOUR);
+      dial.uWhite.value = 1 - easeSine(rv);
+      dial.uGlow.value = Math.sin(Math.PI * rv);
+      // 3. fully coloured → black universe + text
+      if (rv > 0.85 && !closing && !el.classList.contains('ready')) el.classList.add('ready', 'dark');
+    }
     renderer.render(scene, cam);
-    if (!shown) { shown = true; hero && hero.hide(true); }      // hide the preview only once ours is drawn on top
+    if (!shown && model) { shown = true; hero && hero.hide(true); }   // hide the preview only once ours is drawn on top
   };
 }
 
@@ -508,7 +567,7 @@ function Page(el) {
     <header class="kc-cell kc-head"><h1 class="kc-big">${esc(PAGE.title)}</h1></header>
     <div class="kc-grid">
       <div class="kc-col kc-col-l">
-        <section class="kc-cell kc-overview"><div class="kc-label">${esc(PAGE.overviewLabel)}</div>
+        <section class="kc-cell kc-overview">
           <p class="kc-lead">${esc(PAGE.overview)} <mark>${esc(PAGE.kicker)}</mark></p></section>
       </div>
       <div class="kc-col kc-col-m"><div class="ks-chairs"></div></div>
