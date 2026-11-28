@@ -40,12 +40,13 @@
 .kcl-health span { position: absolute; right: -2px; bottom: 100%; margin-bottom: 5px; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; text-shadow: 0 1px 3px #000; }
 .kcl-health i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: #c8102e; transition: width .4s linear; }
 
-/* your thoughts */
-.kcl-think { position: absolute; left: 50%; top: 18%; z-index: 4; transform: translate(-50%, 10px); max-width: 80%;
-  padding: 10px 16px; background: #fff; color: #000; font-size: 15px; text-transform: lowercase; border: 2px solid #000; box-shadow: 4px 4px 0 #000;
-  opacity: 0; transition: opacity .25s, transform .3s; pointer-events: none; }
-.kcl-think::before { content: "you: "; font-weight: 700; color: #000; }
-.kcl-think.on { opacity: 1; transform: translate(-50%, 0); }
+/* your thoughts: an inner voice drifting in from the left, on a fade, never over the therapist */
+.kcl-think { position: absolute; left: 0; bottom: 22%; z-index: 4; max-width: min(620px, 72%); padding: 16px 90px 16px 30px;
+  background: linear-gradient(90deg, rgba(12,10,10,.82) 0%, rgba(12,10,10,.6) 55%, rgba(12,10,10,0) 100%);
+  color: #f4f1ea; font-family: var(--body); font-style: italic; font-size: 17px; line-height: 1.35; text-transform: lowercase;
+  opacity: 0; transform: translateX(-16px); filter: blur(5px); transition: opacity .4s, transform .5s, filter .5s; pointer-events: none; }
+.kcl-think::before { content: "inner voice"; display: block; margin-bottom: 6px; font-style: normal; font-weight: 700; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--y); }
+.kcl-think.on { opacity: 1; transform: none; filter: none; }
 
 /* bleeding (stylised): red creeping in from the edges, getting stronger */
 .kcl-blood { --b: 0; position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: calc(var(--b) * 1.1);
@@ -136,7 +137,7 @@
   .kcl-meta-bottom { bottom: 12vh; }
   .kcl-enter { font-size: 18px; }
   .kcl-act { font-size: 15px; }
-  .kcl-think { top: 14%; font-size: 13px; }
+  .kcl-think { bottom: auto; top: 18%; max-width: 88%; font-size: 14px; padding: 12px 50px 12px 18px; }
 }
 
 /* survev-style alarm: big flashing words in the middle, red flashing edges */
