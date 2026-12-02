@@ -348,15 +348,19 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 .kc-corner:hover svg { transform: translate(-2px, -2px); }
 @media (hover: none) { .kc-corner { transform: none; width: 64px; height: 64px; } .kc-corner svg { left: 10px; top: 10px; width: 15px; height: 15px; } }
 
-/* keep the whole right column on screen: tighter rows, sizes that follow the screen height */
-.kc-col-r .kc-lineup button { padding-top: clamp(2px, .55vh, 7px); padding-bottom: clamp(2px, .55vh, 7px); line-height: 1.3 !important; }
-.kc-col-r .kc-lname { line-height: 1.3 !important; }
-.kc-col-r .kc-cell { padding-top: clamp(8px, 1.4vh, 16px); padding-bottom: clamp(8px, 1.4vh, 16px); }
-.kc-col-r .kc-label { margin-bottom: clamp(6px, 1vh, 12px); }
-.kc-col-r .kc-digits i { width: clamp(28px, 3.8vh, 44px); height: clamp(34px, 4.6vh, 54px); font-size: clamp(24px, 3.6vh, 40px); }
-.kc-try-t { font-size: clamp(22px, min(3vw, 4.6vh), 46px); padding-bottom: .06em; }
-.kc-col-r { overflow-y: auto; scrollbar-width: none; }
-.kc-col-r::-webkit-scrollbar { display: none; }
+/* right column: even spacing — every box gets the same padding, the line-up takes the spare height and spreads its rows */
+.kc-col-r { overflow: hidden; }
+.kc-col-r .kc-cell { padding-top: clamp(14px, 2.2vh, 24px); padding-bottom: clamp(14px, 2.2vh, 24px); }
+.kc-col-r .kc-label { margin-bottom: clamp(12px, 1.8vh, 18px); }
+.kc-col-r .kc-lineup { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.kc-col-r .kc-lineup ol { flex: 1 1 auto; display: flex; flex-direction: column; }
+.kc-col-r .kc-lineup li { flex: 1 1 auto; display: flex; }
+.kc-col-r .kc-lineup button { padding: clamp(6px, 1vh, 10px) 6px; line-height: 1.35 !important; align-content: center; }
+.kc-col-r .kc-lname { line-height: 1.35 !important; }
+.kc-col > .kc-try { margin-top: 0; }
+.kc-try .kc-label { margin-bottom: clamp(14px, 2.2vh, 22px) !important; }
+.kc-try-t { font-size: clamp(26px, min(3.2vw, 5vh), 52px); line-height: .85; }
+.kc-col-r .kc-digits i { width: clamp(36px, 4.8vh, 48px); height: clamp(44px, 6vh, 60px); font-size: clamp(30px, 4.4vh, 46px); }
 
 /* desktop: the yellow page is a fixed frame — exactly the window, nothing to scroll past */
 @media (min-width: 900px) {
