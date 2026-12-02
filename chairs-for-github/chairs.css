@@ -357,3 +357,9 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 .kc-try-t { font-size: clamp(22px, min(3vw, 4.6vh), 46px); padding-bottom: .06em; }
 .kc-col-r { overflow-y: auto; scrollbar-width: none; }
 .kc-col-r::-webkit-scrollbar { display: none; }
+
+/* desktop: the yellow page is a fixed frame — exactly the window, nothing to scroll past */
+@media (min-width: 900px) {
+  html:has(.kc-page), html:has(.kc-page) body { overflow: hidden !important; height: 100% !important; overscroll-behavior: none; }
+  .kc-page { position: fixed !important; inset: 0; height: 100dvh; min-height: 0; z-index: 50; }
+}
