@@ -348,19 +348,21 @@ html.kc-lock, html.kc-lock body { overflow: hidden !important; }
 .kc-corner:hover svg { transform: translate(-2px, -2px); }
 @media (hover: none) { .kc-corner { transform: none; width: 64px; height: 64px; } .kc-corner svg { left: 10px; top: 10px; width: 15px; height: 15px; } }
 
-/* right column: even spacing — every box gets the same padding, the line-up takes the spare height and spreads its rows */
-.kc-col-r { overflow: hidden; }
-.kc-col-r .kc-cell { padding-top: clamp(14px, 2.2vh, 24px); padding-bottom: clamp(14px, 2.2vh, 24px); }
-.kc-col-r .kc-label { margin-bottom: clamp(12px, 1.8vh, 18px); }
-.kc-col-r .kc-lineup { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.kc-col-r .kc-lineup ol { flex: 1 1 auto; display: flex; flex-direction: column; }
-.kc-col-r .kc-lineup li { flex: 1 1 auto; display: flex; }
-.kc-col-r .kc-lineup button { padding: clamp(6px, 1vh, 10px) 6px; line-height: 1.35 !important; align-content: center; }
+/* right column: even spacing — every box gets the same padding, the line-up takes the spare height and spreads its rows.
+   --kc-fit (set by chairs.js) scales all the spacing down evenly if the column would otherwise not fit the screen. */
+.kc-col-r { overflow: hidden; --kc-fit: 1; }
+.kc-col-r .kc-cell { padding-top: calc(clamp(14px, 2.2vh, 24px) * var(--kc-fit)); padding-bottom: calc(clamp(14px, 2.2vh, 24px) * var(--kc-fit)); }
+.kc-col-r .kc-label { margin-bottom: calc(clamp(12px, 1.8vh, 18px) * var(--kc-fit)); }
+.kc-col-r .kc-lineup { flex: 1 0 auto; display: flex; flex-direction: column; }
+.kc-col-r .kc-lineup ol { flex: 1 0 auto; display: flex; flex-direction: column; }
+.kc-col-r .kc-lineup li { flex: 1 0 auto; display: flex; }
+.kc-col-r .kc-lineup button { padding: calc(clamp(6px, 1vh, 10px) * var(--kc-fit)) 6px; line-height: 1.35 !important; align-content: center; }
 .kc-col-r .kc-lname { line-height: 1.35 !important; }
-.kc-col > .kc-try { margin-top: 0; }
-.kc-try .kc-label { margin-bottom: clamp(14px, 2.2vh, 22px) !important; }
-.kc-try-t { font-size: clamp(26px, min(3.2vw, 5vh), 52px); line-height: .85; }
-.kc-col-r .kc-digits i { width: clamp(36px, 4.8vh, 48px); height: clamp(44px, 6vh, 60px); font-size: clamp(30px, 4.4vh, 46px); }
+.kc-col > .kc-try { margin-top: 0; flex: none; }
+.kc-col-r .kc-counter { flex: none; }
+.kc-try .kc-label { margin-bottom: calc(clamp(14px, 2.2vh, 22px) * var(--kc-fit)) !important; }
+.kc-try-t { font-size: calc(clamp(26px, min(3.2vw, 5vh), 52px) * (.6 + .4 * var(--kc-fit))); line-height: .85; }
+.kc-col-r .kc-digits i { width: calc(clamp(36px, 4.8vh, 48px) * (.6 + .4 * var(--kc-fit))); height: calc(clamp(44px, 6vh, 60px) * (.6 + .4 * var(--kc-fit))); font-size: calc(clamp(30px, 4.4vh, 46px) * (.6 + .4 * var(--kc-fit))); }
 
 /* desktop: the yellow page is a fixed frame — exactly the window, nothing to scroll past */
 @media (min-width: 900px) {
