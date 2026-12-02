@@ -673,8 +673,18 @@ function Page(el) {
     big.style.fontSize = (100 * k).toFixed(3) + 'px';
     big.style.marginLeft = (m.actualBoundingBoxLeft * k).toFixed(2) + 'px';
   };
-  fit(); addEventListener('resize', fit);
-  document.fonts && document.fonts.ready.then(fit);
+  // the right column must fit the screen: if it doesn't, shrink its spacing evenly until it does
+  const colR = el.querySelector('.kc-col-r');
+  const fitCol = () => {
+    colR.style.setProperty('--kc-fit', '1');
+    if (innerWidth < 900) return;
+    let f = 1;
+    while (colR.scrollHeight > colR.clientHeight + 1 && f > 0.15) { f -= 0.05; colR.style.setProperty('--kc-fit', f.toFixed(2)); }
+  };
+  const refit = () => { fit(); fitCol(); };
+  refit(); addEventListener('resize', refit);
+  document.fonts && document.fonts.ready.then(refit);
+  setTimeout(refit, 600);
 
   // white corner triangle (top left) to go back; shows on arrival, then hides until the mouse goes looking for it
   if (PAGE.back) {
