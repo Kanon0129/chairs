@@ -624,6 +624,9 @@ const DEFAULT_PAGE = {
   lineupLabel: 'The line-up',
   band: 'Train yourself up for real therapy',
   band2: 'Choose your seat',
+  tryLabel: 'Seat simulator',   // the box at the bottom of the right column
+  tryText: 'Test it out',
+  tryHref: '/3d-space',
   back: '/its-not-ads',          // where the white corner triangle goes back to
 };
 const PAGE = Object.assign({}, DEFAULT_PAGE, window.KS_PAGE || {});
@@ -648,6 +651,7 @@ function Page(el) {
         <section class="kc-cell kc-lineup"><div class="kc-label">${esc(PAGE.lineupLabel)}</div>
           <ol>${CHAIRS.map((c, i) => `<li><button data-i="${i}"><span class="kc-ln">${pad(i + 1)}</span><span class="kc-lname">${c.link ? `<span class="kc-shoplink" data-href="${esc(c.link)}" role="link" tabindex="0">${esc(c.name)} ↗</span>` : esc(c.name)}</span><span class="kc-ldots"></span><span class="kc-llvl">${c.level}/10</span></button></li>`).join('')}</ol></section>
         <section class="kc-cell kc-counter"><div class="kc-label">Discomfort level</div><div class="kc-digits kc-now"></div><span class="kc-of">/ 10</span></section>
+        <a class="kc-cell kc-try" href="${esc(PAGE.tryHref)}"><span class="kc-label">${esc(PAGE.tryLabel)}</span><span class="kc-try-t">${esc(PAGE.tryText)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M9 6h9v9"/></svg></span></a>
       </div>
     </div>
     <footer class="kc-cell kc-band"><div class="kc-band-in">${Array(8).fill(`<span>${esc(PAGE.band)}</span><span>✳</span><span>${esc(PAGE.band2)}</span><span>✳</span>`).join('')}</div></footer>`;
